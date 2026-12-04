@@ -36,7 +36,19 @@ export class Scores implements OnInit, OnDestroy {
   private readonly supabase = inject(SupabaseService);
   private readonly platformId = inject(PLATFORM_ID);
   private refreshTimer?: ReturnType<typeof setInterval>;
+  private confettiTimer?: ReturnType<typeof setTimeout>;
   private refreshing = false;
+  private previousIsFirstPlace: boolean | null = null;
+  readonly confettiActive = signal(false);
+  readonly confettiPieces = Array.from({ length: 90 }, (_, index) => ({
+    x: (index * 47) % 100,
+    delay: (index * 83) % 1800,
+    duration: 3800 + ((index * 137) % 2600),
+    drift: ((index * 31) % 180) - 90,
+    color: ['#b58a32', '#e4c36e', '#f3dfaa', '#fffefa', '#795719'][index % 5],
+    width: index % 4 === 0 ? 8 : 6,
+    height: index % 4 === 0 ? 5 : 10,
+  }));
   readonly roomRankings = signal<PlayerRanking[]>([]);
   readonly roomPlayers = signal<RoomPlayer[]>([]);
   readonly roomTop12Predictions = signal<RoomTop12Prediction[]>([]);
@@ -117,6 +129,7 @@ export class Scores implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     if (this.refreshTimer) clearInterval(this.refreshTimer);
+    if (this.confettiTimer) clearTimeout(this.confettiTimer);
   }
 
   private async refreshScores() {
@@ -162,6 +175,12 @@ export class Scores implements OnInit, OnDestroy {
         grouped.set(prediction.joueur_id, player);
       }
       this.roomRankings.set([...grouped.values()]);
+      const isFirstPlace =
+        this.resultsPublished() && this.scoreboard()[0]?.joueurId === this.currentJoueurId;
+      if (isFirstPlace && this.previousIsFirstPlace !== true) {
+        this.showConfetti();
+      }
+      this.previousIsFirstPlace = isFirstPlace;
       this.resultsError.set('');
     } catch (error) {
       console.error('Impossible de charger le récapitulatif des scores.', error);
@@ -184,5 +203,11 @@ export class Scores implements OnInit, OnDestroy {
       grouped.set(prediction.joueur_id, ids);
     }
     return grouped;
+  }
+
+  private showConfetti() {
+    this.confettiActive.set(true);
+    if (this.confettiTimer) clearTimeout(this.confettiTimer);
+    this.confettiTimer = setTimeout(() => this.confettiActive.set(false), 8500);
   }
 }

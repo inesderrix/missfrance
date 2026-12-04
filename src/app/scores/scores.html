@@ -1,4 +1,20 @@
 <main class="page">
+  @if (confettiActive()) {
+    <div class="confetti-overlay" aria-hidden="true">
+      @for (piece of confettiPieces; track $index) {
+        <span
+          class="confetti-piece"
+          [style.left.%]="piece.x"
+          [style.animation-delay.ms]="piece.delay"
+          [style.animation-duration.ms]="piece.duration"
+          [style.--confetti-drift]="piece.drift + 'px'"
+          [style.width.px]="piece.width"
+          [style.height.px]="piece.height"
+          [style.background-color]="piece.color"
+        ></span>
+      }
+    </div>
+  }
   <section class="scores-section" aria-labelledby="scores-title">
     <app-page-navigation />
     <img class="brand-logo" src="/logo.webp" alt="Miss France" />
