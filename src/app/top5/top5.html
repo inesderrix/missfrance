@@ -49,7 +49,7 @@
           <div class="official-list">
             @for (candidate of filteredCandidates(); track candidate.id) {
               @if (officialIds().includes(candidate.id)) {
-                <p><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}</p>
+                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
               }
             }
           </div>
@@ -64,16 +64,30 @@
         } @else {
           <ul class="recap-list">
             @for (candidate of selectedCandidates(); track candidate.id) {
-              <li>
+              <li [class.correct-answer]="officialIds().includes(candidate.id)">
                 <strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}
+                @if (officialIds().includes(candidate.id)) {
+                  <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
+                }
               </li>
             }
           </ul>
         }
       </section>
       <section class="official-section">
-        <h2>Pronostics verrouillés</h2>
-        <p>Ton Top 5 est enregistré. En attente de l’annonce des résultats par l’organisatrice…</p>
+        <h2>Résultat officiel du Top 5</h2>
+        @if (officialIds().length === 0) {
+          <p>Ton Top 5 est enregistré. En attente de l’annonce des résultats par l’organisatrice…</p>
+        } @else {
+          <p>{{ officialIds().length }} / 5 candidates annoncées.</p>
+          <div class="official-list">
+            @for (candidate of filteredCandidates(); track candidate.id) {
+              @if (officialIds().includes(candidate.id)) {
+                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
+              }
+            }
+          </div>
+        }
       </section>
     } @else {
       <label class="search-label" for="region-search">Filtrer par région</label>

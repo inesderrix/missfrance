@@ -1,17 +1,6 @@
 <main class="page">
   <section class="admin-section" aria-labelledby="admin-title">
-    <nav class="page-nav" aria-label="Navigation principale">
-      <a class="icon-link" [routerLink]="returnRoute()" aria-label="Retour à la page précédente" title="Retour">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m14 5-7 7 7 7M7 12h13" />
-        </svg>
-      </a>
-      <a class="icon-link" routerLink="/" aria-label="Retour à l’accueil" title="Accueil">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
-        </svg>
-      </a>
-    </nav>
+    <app-page-navigation [showBack]="true" [backRoute]="returnRoute()" />
     <img class="brand-logo" src="/logo.webp" alt="Miss France" />
     <p class="eyebrow">Espace organisatrice</p>
     <h1 id="admin-title">Administration</h1>
@@ -146,16 +135,18 @@
         <details class="stage-card" [open]="currentSalon.etape === 'top12'">
           <summary><h2>Top 12 annoncé</h2></summary>
           @if (officialIds().length === 12) {
-            <p class="success">Le résultat officiel du Top 12 est publié.</p>
+            <p class="success">Le résultat officiel du Top 12 est complet.</p>
             @if (currentSalon.statut === 'verrouille') {
               <p>Les bonnes réponses sont affichées. Consulte les pronostics des joueurs ci-dessous avant de passer à l’étape suivante.</p>
             } @else {
               <p>Le salon est passé à l’étape Top 5.</p>
             }
           } @else {
-            <p>Sélectionne les 12 candidates annoncées, puis valide le résultat.</p>
+            <p>Publie les candidates au fur et à mesure de leur annonce. {{ officialIds().length }} / 12 déjà annoncées.</p>
           }
-          <p class="selection-count" aria-live="polite">{{ selectedIds().length }} / 12 sélectionnées</p>
+          @if (officialIds().length < 12) {
+            <p class="selection-count" aria-live="polite">{{ officialIds().length }} / 12 annoncées</p>
+          }
 
           @if (officialIds().length < 12) {
             <label class="search-label" for="candidate-search">Filtrer par région</label>
@@ -172,7 +163,7 @@
 
             <div class="candidate-grid">
               @for (candidate of filteredCandidates(); track candidate.id) {
-                <article class="candidate-card" [class.selected-card]="isSelected(candidate.id)">
+                <article class="candidate-card">
                   <img
                     [src]="getPhotoUrl(candidate)"
                     [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
@@ -184,25 +175,19 @@
                     <button
                       type="button"
                       class="select-button"
-                      [class.selected]="isSelected(candidate.id)"
-                      [disabled]="saving() || (!isSelected(candidate.id) && selectedIds().length >= 12)"
-                      [attr.aria-pressed]="isSelected(candidate.id)"
-                      (click)="toggleCandidate(candidate.id)"
+                      [disabled]="saving() || isOfficialTop12Candidate(candidate.id)"
+                      (click)="publishTop12(candidate.id)"
                     >
-                      {{ isSelected(candidate.id) ? '✓ Dans le Top 12' : 'Ajouter au Top 12' }}
+                      @if (isOfficialTop12Candidate(candidate.id)) {
+                        ✓ Annoncée
+                      } @else {
+                        Publier cette candidate
+                      }
                     </button>
                   </div>
                 </article>
               }
             </div>
-            <button
-              type="button"
-              class="primary publish-button"
-              [disabled]="saving() || selectedIds().length !== 12"
-              (click)="publishTop12()"
-            >
-              {{ saving() ? 'Publication…' : 'Valider le Top 12 officiel' }}
-            </button>
           } @else {
             <div class="official-grid">
               @for (candidate of candidates(); track candidate.id) {
@@ -219,7 +204,7 @@
 
         <details
           class="predictions-section"
-          [open]="currentSalon.etape === 'top12' && top12Validated()"
+          [open]="currentSalon.etape === 'top12' && officialIds().length > 0"
         >
           <summary><h2 id="predictions-title">Pronostics des joueurs</h2></summary>
           @if (playerPredictions().length === 0) {
@@ -261,7 +246,7 @@
           }
         </details>
 
-        @if (officialIds().length === 12) {
+        @if (officialIds().length > 0) {
           <details
             class="stage-card"
             [open]="currentSalon.etape === 'top5'"
@@ -269,7 +254,11 @@
           >
             <summary><h2 id="top5-title">Top 5 annoncé</h2></summary>
             @if (officialTop5Ids().length === 5) {
-              <p class="success">Le résultat officiel du Top 5 est publié.</p>
+              <p class="success">Le résultat officiel du Top 5 est complet.</p>
+            } @else {
+              <p>{{ officialTop5Ids().length }} / 5 candidates annoncées.</p>
+            }
+            @if (officialTop5Ids().length > 0) {
               <div class="official-grid">
                 @for (candidate of candidates(); track candidate.id) {
                   @if (officialTop5Ids().includes(candidate.id)) {
@@ -280,7 +269,8 @@
                   }
                 }
               </div>
-              @if (currentSalon.etape === 'top5' && currentSalon.statut === 'verrouille') {
+            }
+            @if (officialTop5Ids().length === 5 && currentSalon.etape === 'top5' && currentSalon.statut === 'verrouille') {
                 <p>Les bonnes réponses sont affichées. Quand tu es prête, passe tout le salon à l’étape suivante.</p>
                 <button
                   type="button"
@@ -290,13 +280,12 @@
                 >
                   {{ saving() ? 'Passage…' : 'Passer à l’étape Classement' }}
                 </button>
-              }
             } @else if (currentSalon.etape !== 'top5') {
               <p>Cette étape s’ouvrira quand tu auras passé tout le salon au Top 5.</p>
             } @else {
               @if (currentSalon.statut === 'ouvert') {
                 <p>Les joueurs peuvent encore modifier leurs pronostics Top 5.</p>
-                <p>Verrouille-les lorsque les 5 candidates ont été annoncées.</p>
+                <p>Verrouille les pronostics avant de commencer l’annonce des candidates.</p>
                 <button
                   type="button"
                   class="primary publish-button"
@@ -306,12 +295,12 @@
                   {{ locking() ? 'Verrouillage…' : 'Verrouiller les pronostics Top 5' }}
                 </button>
               } @else {
-                <p class="success">Les pronostics Top 5 sont verrouillés. Sélectionne les 5 candidates annoncées.</p>
-                <p class="selection-count" aria-live="polite">{{ top5Ids().length }} / 5 sélectionnées</p>
+                <p class="success">Les pronostics Top 5 sont verrouillés. Publie les candidates annoncées une par une.</p>
+                <p class="selection-count" aria-live="polite">{{ officialTop5Ids().length }} / 5 annoncées</p>
                 <div class="candidate-grid">
                   @for (candidate of candidates(); track candidate.id) {
                     @if (officialIds().includes(candidate.id)) {
-                      <article class="candidate-card" [class.selected-card]="isTop5Selected(candidate.id)">
+                      <article class="candidate-card">
                         <img
                           [src]="getPhotoUrl(candidate)"
                           [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
@@ -323,26 +312,20 @@
                           <button
                             type="button"
                             class="select-button"
-                            [class.selected]="isTop5Selected(candidate.id)"
-                            [disabled]="saving() || (!isTop5Selected(candidate.id) && top5Ids().length >= 5)"
-                            [attr.aria-pressed]="isTop5Selected(candidate.id)"
-                            (click)="toggleTop5Candidate(candidate.id)"
+                            [disabled]="saving() || officialTop5Ids().includes(candidate.id)"
+                            (click)="publishTop5(candidate.id)"
                           >
-                            {{ isTop5Selected(candidate.id) ? '✓ Dans le Top 5' : 'Ajouter au Top 5' }}
+                            @if (officialTop5Ids().includes(candidate.id)) {
+                              ✓ Annoncée
+                            } @else {
+                              Publier cette candidate
+                            }
                           </button>
                         </div>
                       </article>
                     }
                   }
                 </div>
-                <button
-                  type="button"
-                  class="primary publish-button"
-                  [disabled]="saving() || top5Ids().length !== 5"
-                  (click)="publishTop5()"
-                >
-                  {{ saving() ? 'Publication…' : 'Valider le Top 5 officiel' }}
-                </button>
               }
             }
           </details>
@@ -350,7 +333,7 @@
           @if (officialTop5Ids().length === 5 || currentSalon.statut !== 'ouvert') {
             <details
               class="predictions-section"
-              [open]="currentSalon.etape === 'top5' && top5Validated()"
+              [open]="currentSalon.etape === 'top5' && officialTop5Ids().length > 0"
             >
               <summary><h2 id="top5-predictions-title">Pronostics Top 5 des joueurs</h2></summary>
               @if (top5PlayerPredictions().length === 0) {

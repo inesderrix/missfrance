@@ -1,10 +1,24 @@
 <nav class="page-nav" aria-label="Navigation principale">
-  <a class="icon-link" routerLink="/" aria-label="Retour à l’accueil" title="Accueil">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
-    </svg>
-  </a>
-  @if (isAdmin()) {
+  @if (showBack) {
+    <a class="icon-link" [routerLink]="backRoute" aria-label="Retour à la page précédente" title="Retour">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m14 5-7 7 7 7M7 12h13" />
+      </svg>
+    </a>
+  } @else {
+    <a class="icon-link" routerLink="/" aria-label="Retour à l’accueil" title="Accueil">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+      </svg>
+    </a>
+  }
+  @if (showBack) {
+    <a class="icon-link" routerLink="/" aria-label="Retour à l’accueil" title="Accueil">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+      </svg>
+    </a>
+  } @else if (isAdmin() && !isAdminPage) {
     <a
       class="icon-link"
       routerLink="/admin/top12"

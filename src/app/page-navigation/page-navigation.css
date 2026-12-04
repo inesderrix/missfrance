@@ -1,5 +1,10 @@
 :host {
   display: block;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  margin-bottom: 8px;
+  padding: 6px 0;
 }
 
 .page-nav {
@@ -7,7 +12,7 @@
   justify-content: space-between;
   align-items: center;
   min-height: 44px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .icon-link {

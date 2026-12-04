@@ -41,9 +41,9 @@
         } @else {
           <ul class="recap-list">
             @for (candidate of selectedCandidates(); track candidate.id) {
-              <li [class.correct-answer]="officialIds().length === 12 && officialIds().includes(candidate.id)">
+              <li [class.correct-answer]="officialIds().includes(candidate.id)">
                 <strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}
-                @if (officialIds().length === 12 && officialIds().includes(candidate.id)) {
+                @if (officialIds().includes(candidate.id)) {
                   <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
                 }
               </li>
@@ -56,13 +56,18 @@
         <h2 id="results-title">Résultat officiel du Top 12</h2>
         @if (resultsError()) {
           <p class="error" role="alert">{{ resultsError() }}</p>
-        } @else if (officialIds().length !== 12) {
+        } @else if (officialIds().length === 0) {
           <p>En attente de l’annonce des résultats par l’organisatrice…</p>
         } @else {
+          @if (officialIds().length < 12) {
+            <p>{{ officialIds().length }} / 12 candidates annoncées. Les résultats continuent…</p>
+          } @else {
+            <p>Le Top 12 officiel est complet.</p>
+          }
           <div class="official-list">
             @for (candidate of candidates(); track candidate.id) {
               @if (officialIds().includes(candidate.id)) {
-                <p><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}</p>
+                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
               }
             }
           </div>

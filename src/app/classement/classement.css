@@ -299,27 +299,32 @@ h1 {
   text-align: center;
 }
 
-@media (max-width: 480px) {
-  .page {
-    padding: 32px 16px 48px;
-  }
-
+@media (max-width: 600px) {
   .result-card {
     padding: 18px;
+    border-radius: 14px;
   }
 
   .player-ranking ol {
     columns: 1;
   }
 
+  .ranking-list {
+    padding-left: 22px;
+  }
+
+  .ranking-list li > strong {
+    min-width: 0;
+  }
+
   .editable-ranking li {
-    gap: 6px;
+    gap: 8px;
     padding: 8px;
   }
 
   .editable-ranking li > img {
-    width: 40px;
-    height: 52px;
+    width: 42px;
+    height: 56px;
   }
 
   .rank-number {
@@ -329,6 +334,50 @@ h1 {
   }
 
   .move-controls {
-    flex-direction: column;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .move-controls button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .next-stage-link {
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .candidate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .candidate-card {
+    max-width: none;
+    border-radius: 14px;
+  }
+
+  .candidate-info {
+    padding: 12px;
+  }
+
+  .candidate-info h2 {
+    font-size: 1.05rem;
+  }
+
+  .region-search {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .candidate-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .candidate-card {
+    max-width: 300px;
   }
 }

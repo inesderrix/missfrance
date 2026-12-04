@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, Input } from '@angular/core';
 import { OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { getSalonStageRoute, SupabaseService } from '../supabase.service';
@@ -16,7 +16,10 @@ export class PageNavigation implements OnInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private refreshTimer?: ReturnType<typeof setInterval>;
   private refreshing = false;
+  @Input() showBack = false;
+  @Input() backRoute = '/';
   readonly returnRoute = this.router.url.split(/[?#]/, 1)[0];
+  readonly isAdminPage = this.router.url.split(/[?#]/, 1)[0].startsWith('/admin');
   readonly isAdmin = computed(() => {
     const salon = this.supabase.salon();
     const joueur = this.supabase.joueur();
@@ -42,7 +45,7 @@ export class PageNavigation implements OnInit, OnDestroy {
     try {
       const currentSalon = await this.supabase.refreshSalon(salon.id);
       const currentRoute = this.router.url.split(/[?#]/, 1)[0];
-      if (currentRoute === '/scores') return;
+      if (currentRoute === '/scores' || currentRoute.startsWith('/admin')) return;
 
       const route = getSalonStageRoute(currentSalon.etape);
       if (currentRoute !== route) {

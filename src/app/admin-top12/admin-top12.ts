@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, inject, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { PageNavigation } from '../page-navigation/page-navigation';
 import {
   Candidate,
   OfficialTop12Candidate,
@@ -38,7 +39,7 @@ interface AdminPlayerScore extends PlayerPrediction {
 
 @Component({
   selector: 'app-admin-top12',
-  imports: [RouterLink],
+  imports: [PageNavigation, RouterLink],
   templateUrl: './admin-top12.html',
   styleUrl: './admin-top12.css',
 })
@@ -47,9 +48,7 @@ export class AdminTop12 implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);
   readonly candidates = signal<Candidate[]>([]);
-  readonly selectedIds = signal<number[]>([]);
   readonly officialIds = signal<number[]>([]);
-  readonly top5Ids = signal<number[]>([]);
   readonly officialTop5Ids = signal<number[]>([]);
   readonly rankingIds = signal<number[]>([]);
   readonly officialRanking = signal<RankedCandidate[]>([]);
@@ -164,10 +163,8 @@ export class AdminTop12 implements OnInit {
       this.candidates.set(candidates);
       const officialIds = officialResults.map(({ candidate_id }) => candidate_id);
       this.officialIds.set(officialIds);
-      this.selectedIds.set(officialIds);
       const top5Ids = officialTop5.map(({ candidate_id }) => candidate_id);
       this.officialTop5Ids.set(top5Ids);
-      this.top5Ids.set(top5Ids);
       this.officialRanking.set(officialRanking);
       this.rankingIds.set(
         officialRanking.length === 5
@@ -181,7 +178,11 @@ export class AdminTop12 implements OnInit {
       if (salon.statut !== 'ouvert' || officialIds.length === 12) {
         predictionLoads.push(this.loadPlayerPredictions(salon.id));
       }
-      if (top5Ids.length === 5 || (officialIds.length === 12 && salon.statut !== 'ouvert')) {
+      if (
+        salon.etape === 'top5' ||
+        top5Ids.length === 5 ||
+        (officialIds.length === 12 && salon.statut !== 'ouvert')
+      ) {
         predictionLoads.push(this.loadTop5PlayerPredictions(salon.id));
       }
       if (top5Ids.length === 5 && (salon.statut === 'verrouille' || salon.statut === 'termine')) {
@@ -226,10 +227,6 @@ export class AdminTop12 implements OnInit {
     }
   }
 
-  isSelected(candidateId: number): boolean {
-    return this.selectedIds().includes(candidateId);
-  }
-
   async lockPredictions() {
     const salon = this.salon();
     if (!salon || !this.isAdmin() || salon.statut !== 'ouvert' || this.locking()) return;
@@ -253,43 +250,11 @@ export class AdminTop12 implements OnInit {
     }
   }
 
-  toggleCandidate(candidateId: number) {
-    const salon = this.salon();
-    if (!salon || salon.statut !== 'verrouille' || this.officialIds().length === 12 || this.saving()) {
-      return;
-    }
-
-    const ids = this.selectedIds();
-    if (ids.includes(candidateId)) {
-      this.selectedIds.set(ids.filter((id) => id !== candidateId));
-    } else if (ids.length < 12) {
-      this.selectedIds.set([...ids, candidateId]);
-    }
+  isOfficialTop12Candidate(candidateId: number): boolean {
+    return this.officialIds().includes(candidateId);
   }
 
-  isTop5Selected(candidateId: number): boolean {
-    return this.top5Ids().includes(candidateId);
-  }
-
-  toggleTop5Candidate(candidateId: number) {
-    if (
-      this.salon()?.etape !== 'top5' ||
-      this.officialTop5Ids().length === 5 ||
-      this.saving() ||
-      !this.officialIds().includes(candidateId)
-    ) {
-      return;
-    }
-
-    const ids = this.top5Ids();
-    if (ids.includes(candidateId)) {
-      this.top5Ids.set(ids.filter((id) => id !== candidateId));
-    } else if (ids.length < 5) {
-      this.top5Ids.set([...ids, candidateId]);
-    }
-  }
-
-  async publishTop5() {
+  async publishTop5(candidateId: number) {
     const salon = this.salon();
     if (
       !salon ||
@@ -297,9 +262,21 @@ export class AdminTop12 implements OnInit {
       salon.etape !== 'top5' ||
       salon.statut === 'ouvert' ||
       this.officialIds().length !== 12 ||
-      this.top5Ids().length !== 5 ||
-      this.officialTop5Ids().length === 5 ||
+      this.officialTop5Ids().length >= 5 ||
+      !this.officialIds().includes(candidateId) ||
+      this.officialTop5Ids().includes(candidateId) ||
       this.saving()
+    ) {
+      return;
+    }
+
+    const candidate = this.candidates().find(({ id }) => id === candidateId);
+    if (
+      !candidate ||
+      !isPlatformBrowser(this.platformId) ||
+      !window.confirm(
+        `Publier ${candidate.prenom} ${candidate.nom} (${candidate.region}) dans le Top 5 officiel ?`,
+      )
     ) {
       return;
     }
@@ -307,15 +284,15 @@ export class AdminTop12 implements OnInit {
     this.errorMessage.set('');
     this.saving.set(true);
     try {
-      await this.supabase.saveOfficialTop5(salon.id, this.top5Ids());
+      await this.supabase.publishOfficialTop5Candidate(salon.id, candidateId);
       const officialTop5: OfficialTop5Candidate[] =
         await this.supabase.getOfficialTop5(salon.id);
       const ids = officialTop5.map(({ candidate_id }) => candidate_id);
-      this.officialTop5Ids.set(ids);
-      this.top5Ids.set(ids);
-      if (ids.length === 5) {
-        await this.loadTop5PlayerPredictions(salon.id);
+      if (!ids.includes(candidateId)) {
+        throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 5.');
       }
+      this.officialTop5Ids.set(ids);
+      await this.loadTop5PlayerPredictions(salon.id);
     } catch (error) {
       console.error('Impossible de valider le Top 5 officiel.', error);
       this.errorMessage.set(
@@ -519,15 +496,27 @@ export class AdminTop12 implements OnInit {
     }
   }
 
-  async publishTop12() {
+  async publishTop12(candidateId: number) {
     const salon = this.salon();
     if (
       !salon ||
       !this.isAdmin() ||
       salon.etape !== 'top12' ||
       salon.statut !== 'verrouille' ||
-      this.selectedIds().length !== 12 ||
+      this.officialIds().length >= 12 ||
+      this.officialIds().includes(candidateId) ||
       this.saving()
+    ) {
+      return;
+    }
+
+    const candidate = this.candidates().find(({ id }) => id === candidateId);
+    if (
+      !candidate ||
+      !isPlatformBrowser(this.platformId) ||
+      !window.confirm(
+        `Publier ${candidate.prenom} ${candidate.nom} (${candidate.region}) dans le Top 12 officiel ?`,
+      )
     ) {
       return;
     }
@@ -535,14 +524,15 @@ export class AdminTop12 implements OnInit {
     this.errorMessage.set('');
     this.saving.set(true);
     try {
-      await this.supabase.saveOfficialTop12(salon.id, this.selectedIds());
+      await this.supabase.publishOfficialTop12Candidate(salon.id, candidateId);
       const officialResults: OfficialTop12Candidate[] =
         await this.supabase.getOfficialTop12(salon.id);
       const officialIds = officialResults.map(({ candidate_id }) => candidate_id);
-      this.officialIds.set(officialIds);
-      if (officialIds.length === 12) {
-        await this.loadPlayerPredictions(salon.id);
+      if (!officialIds.includes(candidateId)) {
+        throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 12.');
       }
+      this.officialIds.set(officialIds);
+      await this.loadPlayerPredictions(salon.id);
     } catch (error) {
       console.error('Impossible de valider le Top 12 officiel.', error);
       this.errorMessage.set(
@@ -612,11 +602,11 @@ export class AdminTop12 implements OnInit {
   }
 
   isCorrectTop12Prediction(candidateId: number): boolean {
-    return this.officialIds().length === 12 && this.officialIds().includes(candidateId);
+    return this.officialIds().includes(candidateId);
   }
 
   isCorrectTop5Prediction(candidateId: number): boolean {
-    return this.officialTop5Ids().length === 5 && this.officialTop5Ids().includes(candidateId);
+    return this.officialTop5Ids().includes(candidateId);
   }
 
   isCorrectRankingPrediction(candidateId: number, rank: number): boolean {

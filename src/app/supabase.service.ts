@@ -428,6 +428,16 @@ export class SupabaseService {
         if (insertError) throw insertError;
     }
 
+    async publishOfficialTop12Candidate(salonId: string, candidateId: number) {
+        const { error } = await this.client.from('resultats').insert({
+            salon_id: salonId,
+            candidate_id: candidateId,
+            categorie: 'top12',
+            rang: null,
+        });
+        if (error) throw error;
+    }
+
     async saveOfficialTop5(salonId: string, candidateIds: number[]) {
         const { error: deleteError } = await this.client
             .from('resultats')
@@ -444,6 +454,16 @@ export class SupabaseService {
         }));
         const { error: insertError } = await this.client.from('resultats').insert(rows);
         if (insertError) throw insertError;
+    }
+
+    async publishOfficialTop5Candidate(salonId: string, candidateId: number) {
+        const { error } = await this.client.from('resultats').insert({
+            salon_id: salonId,
+            candidate_id: candidateId,
+            categorie: 'top5',
+            rang: null,
+        });
+        if (error) throw error;
     }
 
     async saveOfficialRanking(salonId: string, candidateIds: number[]) {

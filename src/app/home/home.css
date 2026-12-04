@@ -122,6 +122,16 @@ button:not(:disabled):hover {
 
 @media (max-width: 480px) {
   .card {
-    padding: 28px 22px;
+    padding: 24px 18px;
+    border-radius: 20px;
+  }
+
+  .brand-logo {
+    width: min(100%, 180px);
+    height: 92px;
+  }
+
+  button {
+    min-height: 48px;
   }
 }
