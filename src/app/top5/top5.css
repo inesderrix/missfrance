@@ -73,26 +73,6 @@ h1 {
   font-weight: 700;
 }
 
-.search-label {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 8px;
-  color: var(--gold-dark);
-  font-weight: 700;
-}
-
-.region-search {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 28px;
-  padding: 13px 15px;
-  border: 1px solid #d6bd7f;
-  border-radius: 12px;
-  background: #fffefa;
-  color: var(--ink);
-  font: inherit;
-}
-
 .candidate-grid,
 .official-list {
   display: grid;
@@ -291,11 +271,6 @@ h1 {
     text-align: left;
   }
 
-  .region-search {
-    min-height: 48px;
-    margin-bottom: 20px;
-    font-size: 16px;
-  }
 }
 
 @media (max-width: 360px) {

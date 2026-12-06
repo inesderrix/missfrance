@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, inject, OnDestroy, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageNavigation } from '../page-navigation/page-navigation';
+import { RegionSearch } from '../region-search/region-search';
 import {
   Candidate,
   OfficialTop12Candidate,
@@ -39,7 +40,7 @@ interface AdminPlayerScore extends PlayerPrediction {
 
 @Component({
   selector: 'app-admin-top12',
-  imports: [PageNavigation, RouterLink],
+  imports: [PageNavigation, RegionSearch, RouterLink],
   templateUrl: './admin-top12.html',
   styleUrl: './admin-top12.css',
 })
@@ -53,9 +54,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
   readonly roomPlayers = signal<RoomPlayer[]>([]);
   readonly officialIds = signal<number[]>([]);
   readonly officialTop5Ids = signal<number[]>([]);
-  readonly rankingIds = signal<number[]>([]);
   readonly officialRanking = signal<RankedCandidate[]>([]);
-  readonly draggedRankingCandidateId = signal<number | null>(null);
   readonly playerPredictions = signal<PlayerPrediction[]>([]);
   readonly top5PlayerPredictions = signal<PlayerPrediction[]>([]);
   readonly rankingPlayerPredictions = signal<PlayerRankPrediction[]>([]);
@@ -129,6 +128,12 @@ export class AdminTop12 implements OnInit, OnDestroy {
   readonly errorMessage = signal('');
   readonly playersError = signal('');
   readonly search = signal('');
+  readonly pendingPublication = signal<{ candidate: Candidate; stage: 'top12' | 'top5' } | null>(null);
+  readonly pendingRankingAnnouncement = signal<{
+    candidate: Candidate;
+    rank: number;
+    firstDauphine?: Candidate;
+  } | null>(null);
   readonly filteredCandidates = computed(() => {
     const search = this.search().trim().toLocaleLowerCase('fr');
     return this.candidates().filter(
@@ -172,13 +177,6 @@ export class AdminTop12 implements OnInit, OnDestroy {
       const top5Ids = officialTop5.map(({ candidate_id }) => candidate_id);
       this.officialTop5Ids.set(top5Ids);
       this.officialRanking.set(officialRanking);
-      this.rankingIds.set(
-        officialRanking.length === 5
-          ? officialRanking.map(({ candidate_id }) => candidate_id)
-          : salon.statut !== 'ouvert' && top5Ids.length === 5
-            ? [...top5Ids]
-            : [],
-      );
 
       const predictionLoads: Promise<void>[] = [];
       if (salon.statut !== 'ouvert' || officialIds.length === 12) {
@@ -283,7 +281,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
     return this.officialIds().includes(candidateId);
   }
 
-  async publishTop5(candidateId: number) {
+  publishTop5(candidateId: number) {
     const salon = this.salon();
     if (
       !salon ||
@@ -300,104 +298,114 @@ export class AdminTop12 implements OnInit, OnDestroy {
     }
 
     const candidate = this.candidates().find(({ id }) => id === candidateId);
+    if (!candidate || !isPlatformBrowser(this.platformId)) return;
+    this.pendingPublication.set({ candidate, stage: 'top5' });
+  }
+
+  nextRankingAnnouncementRank(): number | null {
+    const announcedCount = this.officialRanking().length;
+    if (announcedCount < 3) return 5 - announcedCount;
+    if (announcedCount === 3) return 1;
+    return null;
+  }
+
+  isRankingAnnounced(candidateId: number): boolean {
+    return this.officialRanking().some(({ candidate_id }) => candidate_id === candidateId);
+  }
+
+  announceRankingCandidate(candidateId: number) {
+    const salon = this.salon();
+    const nextRank = this.nextRankingAnnouncementRank();
+    const announcedIds = new Set(this.officialRanking().map(({ candidate_id }) => candidate_id));
     if (
-      !candidate ||
-      !isPlatformBrowser(this.platformId) ||
-      !window.confirm(
-        `Publier ${candidate.prenom} ${candidate.nom} (${candidate.region}) dans le Top 5 officiel ?`,
-      )
+      !salon ||
+      !this.isAdmin() ||
+      salon.etape !== 'classement' ||
+      salon.statut !== 'verrouille' ||
+      this.saving() ||
+      nextRank === null ||
+      !this.officialTop5Ids().includes(candidateId) ||
+      announcedIds.has(candidateId)
     ) {
       return;
+    }
+
+    const candidate = this.getCandidate(candidateId);
+    if (!candidate || !isPlatformBrowser(this.platformId)) return;
+
+    let firstDauphine: Candidate | undefined;
+    if (nextRank === 1) {
+      const firstDauphineId = this.officialTop5Ids().find(
+        (finalistId) => finalistId !== candidateId && !announcedIds.has(finalistId),
+      );
+      if (firstDauphineId === undefined) {
+        this.errorMessage.set('Impossible de déterminer la 1re dauphine.');
+        return;
+      }
+      firstDauphine = this.getCandidate(firstDauphineId);
+      if (!firstDauphine) {
+        this.errorMessage.set('Impossible de retrouver la candidate qui sera annoncée 1re dauphine.');
+        return;
+      }
+    }
+
+    this.errorMessage.set('');
+    this.pendingRankingAnnouncement.set({ candidate, rank: nextRank, firstDauphine });
+  }
+
+  cancelRankingAnnouncement() {
+    if (!this.saving()) this.pendingRankingAnnouncement.set(null);
+  }
+
+  async confirmRankingAnnouncement() {
+    const pending = this.pendingRankingAnnouncement();
+    const salon = this.salon();
+    if (!pending || !salon || !this.isAdmin() || this.saving()) return;
+
+    const announcedIds = new Set(this.officialRanking().map(({ candidate_id }) => candidate_id));
+    if (
+      salon.etape !== 'classement' ||
+      salon.statut !== 'verrouille' ||
+      this.nextRankingAnnouncementRank() !== pending.rank ||
+      !this.officialTop5Ids().includes(pending.candidate.id) ||
+      announcedIds.has(pending.candidate.id)
+    ) {
+      this.pendingRankingAnnouncement.set(null);
+      this.errorMessage.set('Cette annonce n’est plus disponible. Actualise la page avant de continuer.');
+      return;
+    }
+
+    const entries: RankedCandidate[] = [
+      { candidate_id: pending.candidate.id, rang: pending.rank },
+    ];
+    if (pending.rank === 1) {
+      if (!pending.firstDauphine || announcedIds.has(pending.firstDauphine.id)) {
+        this.errorMessage.set('Impossible de déterminer la 1re dauphine.');
+        return;
+      }
+      entries.push({ candidate_id: pending.firstDauphine.id, rang: 2 });
     }
 
     this.errorMessage.set('');
     this.saving.set(true);
     try {
-      await this.supabase.publishOfficialTop5Candidate(salon.id, candidateId);
-      const officialTop5: OfficialTop5Candidate[] =
-        await this.supabase.getOfficialTop5(salon.id);
-      const ids = officialTop5.map(({ candidate_id }) => candidate_id);
-      if (!ids.includes(candidateId)) {
-        throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 5.');
+      await this.supabase.publishOfficialRankingCandidates(salon.id, entries);
+      const officialRanking = await this.supabase.getOfficialRanking(salon.id);
+      this.officialRanking.set(officialRanking);
+      if (officialRanking.length === 5) {
+        await this.supabase.finishSalon(salon.id);
+        await this.supabase.refreshSalon(salon.id);
+        await this.loadRankingPlayerPredictions(salon.id);
       }
-      this.officialTop5Ids.set(ids);
-      await this.loadTop5PlayerPredictions(salon.id);
+      this.pendingRankingAnnouncement.set(null);
     } catch (error) {
-      console.error('Impossible de valider le Top 5 officiel.', error);
+      console.error('Impossible de publier cette annonce du classement officiel.', error);
       this.errorMessage.set(
-        error instanceof Error ? error.message : 'Le Top 5 officiel n’a pas été enregistré.',
+        error instanceof Error ? error.message : 'L’annonce du classement n’a pas été enregistrée.',
       );
     } finally {
       this.saving.set(false);
     }
-  }
-
-  isRankingSelected(candidateId: number): boolean {
-    return this.rankingIds().includes(candidateId);
-  }
-
-  addRankingCandidate(candidateId: number) {
-    if (
-      this.salon()?.etape !== 'classement' ||
-      this.saving() ||
-      this.rankingValidated() ||
-      !this.officialTop5Ids().includes(candidateId) ||
-      this.rankingIds().includes(candidateId) ||
-      this.rankingIds().length >= 5
-    ) {
-      return;
-    }
-    this.rankingIds.set([...this.rankingIds(), candidateId]);
-  }
-
-  removeRankingCandidate(candidateId: number) {
-    if (this.salon()?.etape !== 'classement' || this.saving() || this.rankingValidated()) return;
-    this.rankingIds.update((ids) => ids.filter((id) => id !== candidateId));
-  }
-
-  startRankingDrag(candidateId: number) {
-    if (this.salon()?.etape !== 'classement' || this.saving() || this.rankingValidated()) return;
-    this.draggedRankingCandidateId.set(candidateId);
-  }
-
-  stopRankingDrag() {
-    this.draggedRankingCandidateId.set(null);
-  }
-
-  allowRankingDrop(event: DragEvent) {
-    event.preventDefault();
-  }
-
-  dropRankingCandidate(targetCandidateId: number) {
-    const draggedCandidateId = this.draggedRankingCandidateId();
-    this.draggedRankingCandidateId.set(null);
-    if (
-      !draggedCandidateId ||
-      draggedCandidateId === targetCandidateId ||
-      this.salon()?.etape !== 'classement' ||
-      this.saving()
-    ) return;
-
-    const ids = [...this.rankingIds()];
-    const sourceIndex = ids.indexOf(draggedCandidateId);
-    const targetIndex = ids.indexOf(targetCandidateId);
-    if (sourceIndex < 0 || targetIndex < 0) return;
-
-    ids.splice(sourceIndex, 1);
-    ids.splice(targetIndex, 0, draggedCandidateId);
-    this.rankingIds.set(ids);
-  }
-
-  moveRankingCandidate(candidateId: number, direction: -1 | 1) {
-    if (this.salon()?.etape !== 'classement' || this.saving()) return;
-    const ids = [...this.rankingIds()];
-    const sourceIndex = ids.indexOf(candidateId);
-    const targetIndex = sourceIndex + direction;
-    if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= ids.length) return;
-
-    ids.splice(sourceIndex, 1);
-    ids.splice(targetIndex, 0, candidateId);
-    this.rankingIds.set(ids);
   }
 
   async lockRankingPredictions() {
@@ -418,7 +426,6 @@ export class AdminTop12 implements OnInit, OnDestroy {
     try {
       await this.supabase.lockSalonForRanking(salon.id);
       await this.supabase.refreshSalon(salon.id);
-      this.rankingIds.set([...this.officialTop5Ids()]);
       await this.loadRankingPlayerPredictions(salon.id);
     } catch (error) {
       console.error('Impossible de verrouiller les pronostics du classement.', error);
@@ -458,40 +465,6 @@ export class AdminTop12 implements OnInit, OnDestroy {
     }
   }
 
-  async publishRanking() {
-    const salon = this.salon();
-    if (
-      !salon ||
-      !this.isAdmin() ||
-      salon.etape !== 'classement' ||
-      salon.statut !== 'verrouille' ||
-      this.rankingIds().length !== 5 ||
-      this.rankingValidated() ||
-      this.saving()
-    ) {
-      return;
-    }
-
-    this.errorMessage.set('');
-    this.saving.set(true);
-    try {
-      await this.supabase.saveOfficialRanking(salon.id, this.rankingIds());
-      const officialRanking = await this.supabase.getOfficialRanking(salon.id);
-      this.officialRanking.set(officialRanking);
-      this.rankingIds.set(officialRanking.map(({ candidate_id }) => candidate_id));
-      await this.supabase.finishSalon(salon.id);
-      await this.supabase.refreshSalon(salon.id);
-      await this.loadRankingPlayerPredictions(salon.id);
-    } catch (error) {
-      console.error('Impossible de valider le classement officiel.', error);
-      this.errorMessage.set(
-        error instanceof Error ? error.message : 'Le classement officiel n’a pas été enregistré.',
-      );
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
   async lockTop5Predictions() {
     const salon = this.salon();
     if (
@@ -525,7 +498,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
     }
   }
 
-  async publishTop12(candidateId: number) {
+  publishTop12(candidateId: number) {
     const salon = this.salon();
     if (
       !salon ||
@@ -540,32 +513,48 @@ export class AdminTop12 implements OnInit, OnDestroy {
     }
 
     const candidate = this.candidates().find(({ id }) => id === candidateId);
-    if (
-      !candidate ||
-      !isPlatformBrowser(this.platformId) ||
-      !window.confirm(
-        `Publier ${candidate.prenom} ${candidate.nom} (${candidate.region}) dans le Top 12 officiel ?`,
-      )
-    ) {
-      return;
-    }
+    if (!candidate || !isPlatformBrowser(this.platformId)) return;
+    this.pendingPublication.set({ candidate, stage: 'top12' });
+  }
+
+  cancelPublication() {
+    if (!this.saving()) this.pendingPublication.set(null);
+  }
+
+  async confirmPublication() {
+    const pending = this.pendingPublication();
+    const salon = this.salon();
+    if (!pending || !salon || !this.isAdmin() || this.saving()) return;
 
     this.errorMessage.set('');
     this.saving.set(true);
     try {
-      await this.supabase.publishOfficialTop12Candidate(salon.id, candidateId);
-      const officialResults: OfficialTop12Candidate[] =
-        await this.supabase.getOfficialTop12(salon.id);
-      const officialIds = officialResults.map(({ candidate_id }) => candidate_id);
-      if (!officialIds.includes(candidateId)) {
-        throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 12.');
+      if (pending.stage === 'top12') {
+        await this.supabase.publishOfficialTop12Candidate(salon.id, pending.candidate.id);
+        const officialResults: OfficialTop12Candidate[] =
+          await this.supabase.getOfficialTop12(salon.id);
+        const officialIds = officialResults.map(({ candidate_id }) => candidate_id);
+        if (!officialIds.includes(pending.candidate.id)) {
+          throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 12.');
+        }
+        this.officialIds.set(officialIds);
+        await this.loadPlayerPredictions(salon.id);
+      } else {
+        await this.supabase.publishOfficialTop5Candidate(salon.id, pending.candidate.id);
+        const officialTop5: OfficialTop5Candidate[] =
+          await this.supabase.getOfficialTop5(salon.id);
+        const ids = officialTop5.map(({ candidate_id }) => candidate_id);
+        if (!ids.includes(pending.candidate.id)) {
+          throw new Error('La candidate n’apparaît pas dans le résultat officiel du Top 5.');
+        }
+        this.officialTop5Ids.set(ids);
+        await this.loadTop5PlayerPredictions(salon.id);
       }
-      this.officialIds.set(officialIds);
-      await this.loadPlayerPredictions(salon.id);
+      this.pendingPublication.set(null);
     } catch (error) {
-      console.error('Impossible de valider le Top 12 officiel.', error);
+      console.error('Impossible de publier la candidate dans le résultat officiel.', error);
       this.errorMessage.set(
-        error instanceof Error ? error.message : 'Le Top 12 officiel n’a pas été enregistré.',
+        error instanceof Error ? error.message : 'La candidate n’a pas pu être publiée.',
       );
     } finally {
       this.saving.set(false);

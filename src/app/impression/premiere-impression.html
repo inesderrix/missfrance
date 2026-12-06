@@ -6,16 +6,11 @@
     <h1 id="candidates-title">Première impression</h1>
     <h2>Toutes les candidates</h2>
 
-    <label class="search-label" for="region-search">Rechercher par région</label>
-    <input
-      id="region-search"
-      class="region-search"
-      type="search"
-      placeholder="Ex. Bretagne"
-      autocomplete="off"
+    <app-region-search
+      id="impression-region-search"
+      label="Rechercher par région"
       [value]="regionSearch()"
-      (input)="updateRegionSearch(regionInput.value)"
-      #regionInput
+      (valueChange)="updateRegionSearch($event)"
     />
 
     @if (loading()) {

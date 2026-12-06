@@ -185,7 +185,7 @@ export class SupabaseService {
         return data.map((pronostic) => pronostic.candidate_id);
     }
 
-    async getRanking(joueurId: string): Promise<number[]> {
+    async getRanking(joueurId: string): Promise<(number | null)[]> {
         const { data, error } = await this.client
             .from('pronostics')
             .select('candidate_id, rang')
@@ -193,10 +193,16 @@ export class SupabaseService {
             .eq('categorie', 'classement')
             .order('rang', { ascending: true });
         if (error) throw error;
-        return data.map((prediction) => prediction.candidate_id);
+        const ranking: (number | null)[] = Array(5).fill(null);
+        for (const prediction of data) {
+            if (prediction.rang >= 1 && prediction.rang <= 5) {
+                ranking[prediction.rang - 1] = prediction.candidate_id;
+            }
+        }
+        return ranking;
     }
 
-    async saveRanking(joueurId: string, candidateIds: number[]) {
+    async saveRanking(joueurId: string, candidateIds: (number | null)[]) {
         const { error: deleteError } = await this.client
             .from('pronostics')
             .delete()
@@ -204,12 +210,16 @@ export class SupabaseService {
             .eq('categorie', 'classement');
         if (deleteError) throw deleteError;
 
-        const rows = candidateIds.map((candidateId, index) => ({
-            joueur_id: joueurId,
-            candidate_id: candidateId,
-            categorie: 'classement',
-            rang: index + 1,
-        }));
+        const rows = candidateIds.flatMap((candidateId, index) =>
+            candidateId === null
+                ? []
+                : [{
+                    joueur_id: joueurId,
+                    candidate_id: candidateId,
+                    categorie: 'classement',
+                    rang: index + 1,
+                }],
+        );
         if (rows.length === 0) return;
 
         const { error: insertError } = await this.client.from('pronostics').insert(rows);
@@ -482,6 +492,17 @@ export class SupabaseService {
         }));
         const { error: insertError } = await this.client.from('resultats').insert(rows);
         if (insertError) throw insertError;
+    }
+
+    async publishOfficialRankingCandidates(salonId: string, ranking: RankedCandidate[]) {
+        const rows = ranking.map(({ candidate_id, rang }) => ({
+            salon_id: salonId,
+            candidate_id,
+            categorie: 'classement',
+            rang,
+        }));
+        const { error } = await this.client.from('resultats').insert(rows);
+        if (error) throw error;
     }
 
     async getRoomTop12Predictions(salonId: string): Promise<RoomTop12Prediction[]> {

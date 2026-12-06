@@ -47,7 +47,7 @@
               <strong class="progress-badge complete">Première impression</strong>
               <p>Les joueurs découvrent et notent les candidates.</p>
             } @else {
-              <span>Pronostics Top 12</span>
+              <span>Pronostics Top 12 et Top 5</span>
               <strong
                 class="progress-badge"
                 [class.complete]="predictionsLocked()"
@@ -123,13 +123,15 @@
             <p>
               {{ rankingValidated()
                 ? 'Classement officiel publié ; salon terminé.'
-                : 'Classement officiel en attente.' }}
+                : officialRanking().length > 0
+                  ? 'Annonce du classement en cours.'
+                  : 'Classement officiel en attente.' }}
             </p>
           </article>
         </div>
       </details>
 
-      @if (errorMessage()) {
+      @if (errorMessage() && !pendingPublication() && !pendingRankingAnnouncement()) {
         <p class="error" role="alert">{{ errorMessage() }}</p>
       }
 
@@ -175,16 +177,11 @@
           }
 
           @if (officialIds().length < 12) {
-            <label class="search-label" for="candidate-search">Filtrer par région</label>
-            <input
-              id="candidate-search"
-              class="region-search"
-              type="search"
-              placeholder="Ex. Bretagne"
-              autocomplete="off"
+            <app-region-search
+              id="admin-candidate-search"
+              label="Filtrer par région"
               [value]="search()"
-              (input)="updateSearch(searchInput.value)"
-              #searchInput
+              (valueChange)="updateSearch($event)"
             />
 
             <div class="candidate-grid">
@@ -272,13 +269,19 @@
           }
         </details>
 
-        @if (officialIds().length > 0) {
+        @if (currentSalon.etape === 'top5' || officialTop5Ids().length > 0) {
           <details
             class="stage-card"
             [open]="currentSalon.etape === 'top5'"
             aria-labelledby="top5-title"
           >
-            <summary><h2 id="top5-title">Top 5 annoncé</h2></summary>
+            <summary>
+              <h2 id="top5-title">
+                {{ currentSalon.etape === 'top5' && currentSalon.statut === 'ouvert'
+                  ? 'Avant l’annonce du Top 5'
+                  : 'Top 5 annoncé' }}
+              </h2>
+            </summary>
             @if (officialTop5Ids().length === 5) {
               <p class="success">Le résultat officiel du Top 5 est complet.</p>
             } @else {
@@ -296,19 +299,7 @@
                 }
               </div>
             }
-            @if (officialTop5Ids().length === 5 && currentSalon.etape === 'top5' && currentSalon.statut === 'verrouille') {
-                <p>Les bonnes réponses sont affichées. Quand tu es prête, passe tout le salon à l’étape suivante.</p>
-                <button
-                  type="button"
-                  class="primary publish-button"
-                  [disabled]="saving()"
-                  (click)="reopenForRanking()"
-                >
-                  {{ saving() ? 'Passage…' : 'Passer à l’étape Classement' }}
-                </button>
-            } @else if (currentSalon.etape !== 'top5') {
-              <p>Cette étape s’ouvrira quand tu auras passé tout le salon au Top 5.</p>
-            } @else {
+            @if (currentSalon.etape === 'top5') {
               @if (currentSalon.statut === 'ouvert') {
                 <p>Les joueurs peuvent encore modifier leurs pronostics Top 5.</p>
                 <p>Verrouille les pronostics avant de commencer l’annonce des candidates.</p>
@@ -323,35 +314,33 @@
               } @else {
                 <p class="success">Les pronostics Top 5 sont verrouillés. Publie les candidates annoncées une par une.</p>
                 <p class="selection-count" aria-live="polite">{{ officialTop5Ids().length }} / 5 annoncées</p>
-                <div class="candidate-grid">
-                  @for (candidate of candidates(); track candidate.id) {
-                    @if (officialIds().includes(candidate.id)) {
-                      <article class="candidate-card">
-                        <img
-                          [src]="getPhotoUrl(candidate)"
-                          [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
-                          loading="lazy"
-                        />
-                        <div class="candidate-info">
-                          <h3>{{ candidate.region }}</h3>
-                          <p class="candidate-name">{{ candidate.prenom }} {{ candidate.nom }}</p>
-                          <button
-                            type="button"
-                            class="select-button"
-                            [disabled]="saving() || officialTop5Ids().includes(candidate.id)"
-                            (click)="publishTop5(candidate.id)"
-                          >
-                            @if (officialTop5Ids().includes(candidate.id)) {
-                              ✓ Annoncée
-                            } @else {
+                @if (officialTop5Ids().length < 5) {
+                  <div class="candidate-grid">
+                    @for (candidate of candidates(); track candidate.id) {
+                      @if (officialIds().includes(candidate.id) && !officialTop5Ids().includes(candidate.id)) {
+                        <article class="candidate-card">
+                          <img
+                            [src]="getPhotoUrl(candidate)"
+                            [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
+                            loading="lazy"
+                          />
+                          <div class="candidate-info">
+                            <h3>{{ candidate.region }}</h3>
+                            <p class="candidate-name">{{ candidate.prenom }} {{ candidate.nom }}</p>
+                            <button
+                              type="button"
+                              class="select-button"
+                              [disabled]="saving()"
+                              (click)="publishTop5(candidate.id)"
+                            >
                               Publier cette candidate
-                            }
-                          </button>
-                        </div>
-                      </article>
+                            </button>
+                          </div>
+                        </article>
+                      }
                     }
-                  }
-                </div>
+                  </div>
+                }
               }
             }
           </details>
@@ -390,6 +379,17 @@
                   </article>
                 }
               }
+              @if (officialTop5Ids().length === 5 && currentSalon.etape === 'top5' && currentSalon.statut === 'verrouille') {
+                <p>Les bonnes réponses sont affichées. Quand tu es prête, passe tout le salon à l’étape suivante.</p>
+                <button
+                  type="button"
+                  class="primary publish-button"
+                  [disabled]="saving()"
+                  (click)="reopenForRanking()"
+                >
+                  {{ saving() ? 'Passage…' : 'Passer à l’étape Classement' }}
+                </button>
+              }
             </details>
           }
         }
@@ -427,54 +427,55 @@
                 {{ locking() ? 'Verrouillage…' : 'Verrouiller les pronostics du classement' }}
               </button>
             } @else {
-              <p>
-                Classe les candidates dans l’ordre final : Miss France en haut,
-                puis les dauphines. Fais glisser les candidates pour modifier l’ordre.
-              </p>
-              <ol class="ranking-list editable-ranking">
-                @for (candidateId of rankingIds(); track candidateId; let index = $index) {
-                  @if (getCandidate(candidateId); as candidate) {
-                    <li
-                      [class.dragging]="draggedRankingCandidateId() === candidateId"
-                      draggable="true"
-                      (dragstart)="startRankingDrag(candidateId)"
-                      (dragover)="allowRankingDrop($event)"
-                      (drop)="dropRankingCandidate(candidateId)"
-                      (dragend)="stopRankingDrag()"
-                    >
-                      <span class="rank-number">{{ index + 1 }}</span>
-                      <span class="drag-handle" aria-hidden="true">☰</span>
-                      <img [src]="getPhotoUrl(candidate)" [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom" />
-                      <span class="rank-candidate">
-                        <strong>{{ rankingLabel(index + 1) }}</strong>
+              @if (officialRanking().length > 0) {
+                <p>Classement annoncé jusqu’ici :</p>
+                <ol class="ranking-list">
+                  @for (result of officialRanking(); track result.rang) {
+                    @if (getCandidate(result.candidate_id); as candidate) {
+                      <li>
+                        <strong>{{ rankingLabel(result.rang) }}</strong>
                         <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
-                      </span>
-                      <span class="move-controls">
-                        <button
-                          type="button"
-                          [disabled]="saving() || index === 0"
-                          [attr.aria-label]="'Remonter ' + candidate.region + ' dans les annonces'"
-                          (click)="moveRankingCandidate(candidateId, -1)"
-                        >↑</button>
-                        <button
-                          type="button"
-                          [disabled]="saving() || index === rankingIds().length - 1"
-                          [attr.aria-label]="'Descendre ' + candidate.region + ' dans les annonces'"
-                          (click)="moveRankingCandidate(candidateId, 1)"
-                        >↓</button>
-                      </span>
-                    </li>
+                      </li>
+                    }
                   }
-                }
-              </ol>
-              <button
-                type="button"
-                class="primary publish-button"
-                [disabled]="saving() || rankingIds().length !== 5"
-                (click)="publishRanking()"
-              >
-                {{ saving() ? 'Publication…' : 'Valider le classement officiel' }}
-              </button>
+                </ol>
+              }
+              @if (nextRankingAnnouncementRank(); as nextRank) {
+                <p>
+                  @if (nextRank === 1) {
+                    Choisis Miss France. La candidate restante sera automatiquement annoncée comme 1re dauphine.
+                  } @else {
+                    Choisis la {{ rankingLabel(nextRank) }} à annoncer.
+                  }
+                </p>
+                <div class="candidate-grid">
+                  @for (candidateId of officialTop5Ids(); track candidateId) {
+                    @if (!isRankingAnnounced(candidateId)) {
+                      @if (getCandidate(candidateId); as candidate) {
+                        <article class="candidate-card">
+                          <img
+                            [src]="getPhotoUrl(candidate)"
+                            [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
+                            loading="lazy"
+                          />
+                          <div class="candidate-info">
+                            <h3>{{ candidate.region }}</h3>
+                            <p class="candidate-name">{{ candidate.prenom }} {{ candidate.nom }}</p>
+                            <button
+                              type="button"
+                              class="select-button"
+                              [disabled]="saving()"
+                              (click)="announceRankingCandidate(candidateId)"
+                            >
+                              {{ saving() ? 'Annonce…' : 'Annoncer ' + rankingLabel(nextRank) }}
+                            </button>
+                          </div>
+                        </article>
+                      }
+                    }
+                  }
+                </div>
+              }
             }
           </details>
 
@@ -536,8 +537,8 @@
                   </article>
                 }
               }
-              <a class="primary publish-button results-link" routerLink="/classement">
-                Consulter le classement officiel et la gagnante
+              <a class="primary publish-button results-link" routerLink="/scores">
+                Voir les scores
               </a>
             </details>
           }
@@ -545,4 +546,76 @@
       }
     }
   </section>
+  @if (pendingPublication(); as pending) {
+    <div class="publication-dialog-backdrop">
+      <section
+        class="publication-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="publication-dialog-title"
+        aria-describedby="publication-dialog-description"
+      >
+        <h2 id="publication-dialog-title">Confirmer la publication</h2>
+        <p id="publication-dialog-description">
+          Publier <strong>{{ pending.candidate.region }}</strong>
+          dans le Top {{ pending.stage === 'top12' ? '12' : '5' }} ?
+        </p>
+        @if (errorMessage()) {
+          <p class="error" role="alert">{{ errorMessage() }}</p>
+        }
+        <div class="publication-dialog-actions">
+          <button type="button" class="secondary" [disabled]="saving()" (click)="cancelPublication()">
+            Annuler
+          </button>
+          <button type="button" class="primary" [disabled]="saving()" (click)="confirmPublication()">
+            {{ saving() ? 'Publication…' : 'Confirmer' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+  @if (pendingRankingAnnouncement(); as pending) {
+    <div class="publication-dialog-backdrop">
+      <section
+        class="publication-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ranking-announcement-dialog-title"
+        aria-describedby="ranking-announcement-dialog-description"
+      >
+        <h2 id="ranking-announcement-dialog-title">Confirmer l’annonce</h2>
+        <p id="ranking-announcement-dialog-description">
+          Annoncer <strong>{{ pending.candidate.region }}</strong> comme
+          <strong>{{ rankingLabel(pending.rank) }}</strong> ?
+        </p>
+        @if (pending.firstDauphine) {
+          <p>
+            La candidate restante, <strong>{{ pending.firstDauphine.region }}</strong>,
+            sera automatiquement annoncée comme 1re dauphine.
+          </p>
+        }
+        @if (errorMessage()) {
+          <p class="error" role="alert">{{ errorMessage() }}</p>
+        }
+        <div class="publication-dialog-actions">
+          <button
+            type="button"
+            class="secondary"
+            [disabled]="saving()"
+            (click)="cancelRankingAnnouncement()"
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="saving()"
+            (click)="confirmRankingAnnouncement()"
+          >
+            {{ saving() ? 'Annonce…' : 'Confirmer l’annonce' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
 </main>

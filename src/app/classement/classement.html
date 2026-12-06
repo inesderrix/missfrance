@@ -7,6 +7,8 @@
     <p class="intro">
       @if (officialRanking().length === 5) {
         Le classement officiel est annoncé. Découvre ton résultat.
+      } @else if (officialRanking().length > 0) {
+        Le classement officiel est en cours d’annonce.
       } @else if (rankingLocked()) {
         Tes pronostics sont verrouillés. En attente du classement officiel.
       } @else {
@@ -22,19 +24,21 @@
     } @else if (officialRanking().length === 5) {
       <section class="result-card">
         <h2>Ton classement</h2>
-        @if (rankingIds().length === 0) {
+        @if (!hasRanking()) {
           <p>Tu n’avais pas enregistré de classement avant le verrouillage.</p>
         } @else {
           <ol class="ranking-list">
-            @for (candidateId of rankingIds(); track candidateId; let index = $index) {
-              @if (getCandidate(candidateId); as candidate) {
-                <li [class.correct-answer]="isCorrectRank(candidateId, index + 1)">
-                  <strong>{{ rankLabel(index + 1) }}</strong>
-                  <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
-                  @if (isCorrectRank(candidateId, index + 1)) {
-                    <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
-                  }
-                </li>
+            @for (candidateId of rankingIds(); track $index; let index = $index) {
+              @if (candidateId; as selectedCandidateId) {
+                @if (getCandidate(selectedCandidateId); as candidate) {
+                  <li [class.correct-answer]="isCorrectRank(selectedCandidateId, index + 1)">
+                    <strong>{{ rankLabel(index + 1) }}</strong>
+                    <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
+                    @if (isCorrectRank(selectedCandidateId, index + 1)) {
+                      <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
+                    }
+                  </li>
+                }
               }
             }
           </ol>
@@ -63,62 +67,106 @@
     } @else if (rankingLocked()) {
       <section class="result-card">
         <h2>Ton classement verrouillé</h2>
-        @if (rankingIds().length === 0) {
+        @if (!hasRanking()) {
           <p>Tu n’avais pas enregistré de classement avant le verrouillage.</p>
         } @else {
           <ol class="ranking-list">
-            @for (candidateId of rankingIds(); track candidateId; let index = $index) {
-              @if (getCandidate(candidateId); as candidate) {
-                <li>
-                  <strong>{{ rankLabel(index + 1) }}</strong>
-                  <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
-                </li>
+            @for (candidateId of rankingIds(); track $index; let index = $index) {
+              @if (candidateId; as selectedCandidateId) {
+                @if (getCandidate(selectedCandidateId); as candidate) {
+                  <li [class.correct-answer]="isCorrectRank(selectedCandidateId, index + 1)">
+                    <strong>{{ rankLabel(index + 1) }}</strong>
+                    <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
+                    @if (isCorrectRank(selectedCandidateId, index + 1)) {
+                      <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
+                    }
+                  </li>
+                }
               }
             }
           </ol>
         }
-        <p>En attente de l’annonce du classement officiel…</p>
+        @if (officialRanking().length === 0) {
+          <p>En attente de l’annonce du classement officiel…</p>
+        }
       </section>
+      @if (officialRanking().length > 0) {
+        <section class="result-card">
+          <h2>Classement officiel annoncé</h2>
+          <p>Les résultats sont publiés au fur et à mesure des annonces.</p>
+          @if (resultsError()) {
+            <p class="error" role="alert">{{ resultsError() }}</p>
+          } @else {
+            <ol class="ranking-list">
+              @for (result of officialRanking(); track result.rang) {
+                @if (getCandidate(result.candidate_id); as candidate) {
+                  <li>
+                    <strong>{{ rankLabel(result.rang) }}</strong>
+                    <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
+                  </li>
+                }
+              }
+            </ol>
+          }
+        </section>
+      }
     } @else {
-      <p class="selection-count" aria-live="polite">Fais glisser les candidates pour les classer, de Miss France en haut aux dauphines en bas.</p>
       <section class="result-card">
         <h2>Ton classement</h2>
-        <ol class="ranking-list editable-ranking">
-            @for (candidateId of editableRankingIds(); track candidateId; let index = $index) {
-              @if (getCandidate(candidateId); as candidate) {
-                <li
-                  [class.dragging]="draggedCandidateId() === candidateId"
-                  draggable="true"
-                  (dragstart)="startDragging(candidateId)"
-                  (dragover)="allowDrop($event)"
-                  (drop)="dropOn(candidateId)"
-                  (dragend)="stopDragging()"
-                >
-                  <span class="rank-number">{{ index + 1 }}</span>
-                  <span class="drag-handle" aria-hidden="true">☰</span>
-                  <img [src]="getPhotoUrl(candidate)" [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom" />
-                  <span class="rank-candidate">
-                    <strong>{{ rankLabel(index + 1) }}</strong>
-                    <span>{{ candidate.region }} — {{ candidate.prenom }} {{ candidate.nom }}</span>
-                  </span>
-                  <span class="move-controls">
+        <div class="ranking-slots">
+          @for (rank of [1, 2, 3, 4, 5]; track rank) {
+            <div class="ranking-slot">
+              <label [for]="'rank-select-' + rank">
+                <span class="slot-number">{{ rank }}</span>
+                <span>{{ rankLabel(rank) }}</span>
+              </label>
+              <button
+                type="button"
+                class="candidate-picker-trigger"
+                [id]="'rank-select-' + rank"
+                [disabled]="saving() || rankingLocked()"
+                [attr.aria-expanded]="openRankIndex() === rank - 1"
+                [attr.aria-controls]="'candidate-options-' + rank"
+                (click)="toggleRankPicker(rank - 1)"
+              >
+                @if (selectedCandidateForRank(rank - 1); as selectedCandidate) {
+                  <img [src]="getPhotoUrl(selectedCandidate)" [alt]="''" />
+                  <span>{{ selectedCandidate.region }} — {{ selectedCandidate.prenom }} {{ selectedCandidate.nom }}</span>
+                } @else {
+                  <span class="picker-placeholder">Choisir une candidate</span>
+                }
+                <span class="picker-chevron" aria-hidden="true">{{ openRankIndex() === rank - 1 ? '▲' : '▼' }}</span>
+              </button>
+              @if (openRankIndex() === rank - 1) {
+                <div class="candidate-options" [id]="'candidate-options-' + rank" role="list">
+                  @for (candidate of finalists(); track candidate.id) {
                     <button
                       type="button"
-                      [disabled]="saving() || index === 0"
-                      [attr.aria-label]="'Monter ' + candidate.region"
-                      (click)="moveCandidate(candidateId, -1)"
-                    >↑</button>
-                    <button
-                      type="button"
-                      [disabled]="saving() || index === editableRankingIds().length - 1"
-                      [attr.aria-label]="'Descendre ' + candidate.region"
-                      (click)="moveCandidate(candidateId, 1)"
-                    >↓</button>
-                  </span>
-                </li>
+                      class="candidate-option"
+                      [class.candidate-option-selected]="isCandidateSelectedForRank(candidate.id, rank - 1)"
+                      [class.candidate-option-disabled]="isCandidateUsedElsewhere(candidate.id, rank - 1)"
+                      [disabled]="saving() || isCandidateUsedElsewhere(candidate.id, rank - 1)"
+                      (click)="selectRank(rank - 1, '' + candidate.id)"
+                    >
+                      <img [src]="getPhotoUrl(candidate)" [alt]="''" loading="lazy" />
+                      <span class="candidate-option-name">
+                        <strong>{{ candidate.region }}</strong>
+                        <span>{{ candidate.prenom }} {{ candidate.nom }}</span>
+                      </span>
+                      @if (isCandidateUsedElsewhere(candidate.id, rank - 1)) {
+                        <span class="candidate-already-selected">Déjà choisie</span>
+                      }
+                    </button>
+                  }
+                </div>
               }
-            }
-        </ol>
+            </div>
+          }
+        </div>
+        @if (saveError()) {
+          <p class="error" role="alert">{{ saveError() }}</p>
+        }
+        <p class="autosave-status" aria-live="polite">{{ saving() ? 'Enregistrement…' : saveStatus() }}</p>
       </section>
     }
   </section>

@@ -259,26 +259,6 @@ h1 {
   font-weight: 700;
 }
 
-.search-label {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 8px;
-  color: var(--gold-dark);
-  font-weight: 700;
-}
-
-.region-search {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 24px;
-  padding: 13px 15px;
-  border: 1px solid #d6bd7f;
-  border-radius: 12px;
-  background: #fffefa;
-  color: var(--ink);
-  font: inherit;
-}
-
 .candidate-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

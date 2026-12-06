@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, inject, OnDestroy, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { PageNavigation } from '../page-navigation/page-navigation';
+import { RegionSearch } from '../region-search/region-search';
 import {
   Candidate,
   CandidateRating,
@@ -16,7 +17,7 @@ interface PlayerTop5Prediction {
 
 @Component({
   selector: 'app-top5',
-  imports: [PageNavigation],
+  imports: [PageNavigation, RegionSearch],
   templateUrl: './top5.html',
   styleUrl: './top5.css',
 })

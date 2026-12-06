@@ -18,6 +18,7 @@ export class PageNavigation implements OnInit, OnDestroy {
   private refreshing = false;
   @Input() showBack = false;
   @Input() backRoute = '/';
+  @Input() statusText = '';
   readonly returnRoute = this.router.url.split(/[?#]/, 1)[0];
   readonly isAdminPage = this.router.url.split(/[?#]/, 1)[0].startsWith('/admin');
   readonly isAdmin = computed(() => {

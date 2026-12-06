@@ -27,16 +27,6 @@ body {
   box-sizing: border-box;
 }
 
-.official-list p.announced-candidate {
-  padding: 10px 12px;
-  color: #315d2b;
-}
-
-.announced-candidate span {
-  margin-left: 6px;
-  font-weight: 700;
-}
-
 html body .admin-section .players-section {
   margin: 24px auto;
   padding: 24px;
@@ -81,7 +71,76 @@ html body .admin-section .room-player-list li {
   overflow-wrap: anywhere;
 }
 
+html body .publication-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  padding: 20px;
+  place-items: center;
+  background: #29231780;
+}
+
+html body .publication-dialog {
+  width: min(100%, 440px);
+  padding: 24px;
+  border: 1px solid #ead9ad;
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow: 0 20px 60px #29231740;
+}
+
+html body .publication-dialog h2 {
+  margin: 0 0 12px;
+  color: var(--gold-dark);
+}
+
+html body .publication-dialog p {
+  line-height: 1.5;
+}
+
+html body .publication-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+html body .publication-dialog-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #d6bd7f;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+html body .publication-dialog-actions .secondary {
+  background: #fffefa;
+  color: var(--gold-dark);
+}
+
+html body .publication-dialog-actions .primary {
+  background: linear-gradient(135deg, #e4c36e, #b58a32);
+  color: #2b2110;
+}
+
+html body .publication-dialog-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 @media (max-width: 600px) {
+  html body .admin-section .search-sticky {
+    position: sticky;
+    z-index: 5;
+    top: env(safe-area-inset-top, 0px);
+    padding: 8px 0 0;
+    background: #fffefa;
+  }
+
   html body .page.page {
     padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
       max(36px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));

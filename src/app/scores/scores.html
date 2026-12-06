@@ -50,9 +50,6 @@
               >
                 <span class="score-position">{{ index + 1 }}</span>
                 <strong class="score-player">{{ player.pseudo }}</strong>
-                @if (player.joueurId === currentJoueurId && index === 0) {
-                  <span class="first-place-badge">✦ En tête !</span>
-                }
                 <span class="score-breakdown">
                   <span>Top 12 : {{ player.top12Points }} points</span>
                   <span>Top 5 : {{ player.top5Points }} points</span>

@@ -1,6 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, inject, OnDestroy, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { PageNavigation } from '../page-navigation/page-navigation';
+import { RegionSearch } from '../region-search/region-search';
 import { Candidate, CandidateRating, RoomTop12Prediction, Salon, SupabaseService } from '../supabase.service';
 
 interface PlayerPrediction {
@@ -11,7 +12,7 @@ interface PlayerPrediction {
 
 @Component({
   selector: 'app-top12',
-  imports: [PageNavigation],
+  imports: [PageNavigation, RegionSearch],
   templateUrl: './top12.html',
   styleUrl: './top12.css',
 })

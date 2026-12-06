@@ -20,34 +20,26 @@ export class Classement implements OnInit, OnDestroy {
   private refreshTimer?: ReturnType<typeof setInterval>;
   readonly candidates = signal<Candidate[]>([]);
   readonly finalistIds = signal<number[]>([]);
-  readonly officialTop12Ids = signal<number[]>([]);
-  readonly rankingIds = signal<number[]>([]);
+  readonly rankingIds = signal<(number | null)[]>(Array(5).fill(null));
   readonly officialRanking = signal<RankedCandidate[]>([]);
-  readonly draggedCandidateId = signal<number | null>(null);
   readonly salon = this.supabase.salon;
-  readonly isAdmin = computed(() => {
-    const salon = this.salon();
-    const joueur = this.supabase.joueur();
-    return !!salon && !!joueur && salon.admin_id === joueur.user_id;
-  });
   readonly loading = signal(true);
   readonly saving = signal(false);
+  readonly saveStatus = signal('');
+  readonly saveError = signal('');
+  readonly openRankIndex = signal<number | null>(null);
   readonly errorMessage = signal('');
   readonly resultsError = signal('');
+  readonly hasRanking = computed(() => this.rankingIds().some((candidateId) => candidateId !== null));
+  readonly selectedRankingCount = computed(
+    () => this.rankingIds().filter((candidateId) => candidateId !== null).length,
+  );
   readonly rankingLocked = computed(
     () =>
       this.salon()?.etape !== 'classement' ||
       this.salon()?.statut !== 'ouvert' ||
       this.officialRanking().length === 5,
   );
-  readonly editableRankingIds = computed(() => {
-    const savedIds = this.rankingIds();
-    return [
-      ...savedIds,
-      ...this.finalistIds().filter((candidateId) => !savedIds.includes(candidateId)),
-    ];
-  });
-
   async ngOnInit() {
     if (!isPlatformBrowser(this.platformId)) {
       this.loading.set(false);
@@ -63,30 +55,18 @@ export class Classement implements OnInit, OnDestroy {
     }
 
     try {
-      const currentSalon = await this.supabase.refreshSalon(salon.id);
-      const [candidates, finalists, officialTop12, ranking, officialRanking] = await Promise.all([
+      await this.supabase.refreshSalon(salon.id);
+      const [candidates, finalists, ranking, officialRanking] = await Promise.all([
         this.supabase.getCandidates(),
         this.supabase.getOfficialTop5(salon.id),
-        this.supabase.getOfficialTop12(salon.id),
         this.supabase.getRanking(joueur.id),
         this.supabase.getOfficialRanking(salon.id),
       ]);
       this.candidates.set(candidates);
       this.finalistIds.set(finalists.map(({ candidate_id }) => candidate_id));
-      this.officialTop12Ids.set(officialTop12.map(({ candidate_id }) => candidate_id));
       this.rankingIds.set(ranking);
       this.officialRanking.set(officialRanking);
-      const finalistIds = finalists.map(({ candidate_id }) => candidate_id);
-      if (
-        ranking.length === 0 &&
-        finalistIds.length === 5 &&
-        new Set(finalistIds).size === 5 &&
-        currentSalon.etape === 'classement' &&
-        currentSalon.statut === 'ouvert' &&
-        officialRanking.length !== 5
-      ) {
-        await this.persistRanking(finalistIds);
-      }
+      this.saveStatus.set(ranking.some((candidateId) => candidateId !== null) ? 'Classement enregistré.' : '');
     } catch (error) {
       console.error('Impossible de charger le classement final.', error);
       this.errorMessage.set('Impossible de charger le classement. Réessaie plus tard.');
@@ -118,6 +98,13 @@ export class Classement implements OnInit, OnDestroy {
     return this.candidates().find((candidate) => candidate.id === candidateId);
   }
 
+  selectedCandidateForRank(rankIndex: number): Candidate | undefined {
+    const candidateId = this.rankingIds()[rankIndex];
+    return candidateId === null || candidateId === undefined
+      ? undefined
+      : this.getCandidate(candidateId);
+  }
+
   getPhotoUrl(candidate: Candidate): string {
     const photoUrl = candidate.photo_url?.trim();
     if (photoUrl) {
@@ -141,55 +128,64 @@ export class Classement implements OnInit, OnDestroy {
     );
   }
 
-  startDragging(candidateId: number) {
+  finalists(): Candidate[] {
+    return this.finalistIds()
+      .map((candidateId) => this.getCandidate(candidateId))
+      .filter((candidate): candidate is Candidate => candidate !== undefined);
+  }
+
+  isCandidateUsedElsewhere(candidateId: number, rankIndex: number): boolean {
+    return this.rankingIds().some(
+      (selectedId, index) => index !== rankIndex && selectedId === candidateId,
+    );
+  }
+
+  isCandidateSelectedForRank(candidateId: number, rankIndex: number): boolean {
+    return this.rankingIds()[rankIndex] === candidateId;
+  }
+
+  async selectRank(rankIndex: number, value: string) {
+    if (rankIndex < 0 || rankIndex >= 5 || this.saving() || this.rankingLocked()) return;
+    const previousRanking = [...this.rankingIds()];
+    const candidateId = value === '' ? null : Number(value);
+    if (
+      candidateId !== null &&
+      (!Number.isInteger(candidateId) ||
+        !this.finalistIds().includes(candidateId) ||
+        previousRanking.some((selectedId, index) => index !== rankIndex && selectedId === candidateId))
+    ) {
+      return;
+    }
+
+    const updatedRanking = [...previousRanking];
+    updatedRanking[rankIndex] = candidateId;
+    this.rankingIds.set(updatedRanking);
+    this.openRankIndex.set(null);
+    await this.persistRanking(updatedRanking, previousRanking);
+  }
+
+  toggleRankPicker(rankIndex: number) {
     if (this.saving() || this.rankingLocked()) return;
-    this.draggedCandidateId.set(candidateId);
+    this.openRankIndex.update((openIndex) => openIndex === rankIndex ? null : rankIndex);
   }
 
-  stopDragging() {
-    this.draggedCandidateId.set(null);
-  }
-
-  allowDrop(event: DragEvent) {
-    event.preventDefault();
-  }
-
-  async dropOn(candidateId: number) {
-    const draggedId = this.draggedCandidateId();
-    this.draggedCandidateId.set(null);
-    if (!draggedId || draggedId === candidateId || this.saving() || this.rankingLocked()) return;
-
-    const ids = [...this.editableRankingIds()];
-    const fromIndex = ids.indexOf(draggedId);
-    const toIndex = ids.indexOf(candidateId);
-    if (fromIndex < 0 || toIndex < 0) return;
-    ids.splice(fromIndex, 1);
-    ids.splice(toIndex, 0, draggedId);
-    await this.persistRanking(ids);
-  }
-
-  async moveCandidate(candidateId: number, direction: -1 | 1) {
-    if (this.saving() || this.rankingLocked()) return;
-    const ids = [...this.editableRankingIds()];
-    const fromIndex = ids.indexOf(candidateId);
-    const toIndex = fromIndex + direction;
-    if (fromIndex < 0 || toIndex < 0 || toIndex >= ids.length) return;
-    ids.splice(fromIndex, 1);
-    ids.splice(toIndex, 0, candidateId);
-    await this.persistRanking(ids);
-  }
-
-  private async persistRanking(candidateIds: number[]) {
+  private async persistRanking(
+    candidateIds: (number | null)[],
+    previousRanking: (number | null)[],
+  ) {
     const joueur = this.supabase.joueur();
     if (!joueur) return;
     this.saving.set(true);
-    this.errorMessage.set('');
+    this.saveStatus.set('Enregistrement…');
+    this.saveError.set('');
     try {
       await this.supabase.saveRanking(joueur.id, candidateIds);
-      this.rankingIds.set(candidateIds);
+      this.saveStatus.set('Classement enregistré automatiquement.');
     } catch (error) {
       console.error('Impossible d’enregistrer le classement.', error);
-      this.errorMessage.set('Ton classement n’a pas pu être enregistré. Vérifie les droits Supabase.');
+      this.saveError.set('Ton classement n’a pas pu être enregistré. Réessaie.');
+      this.rankingIds.set(previousRanking);
+      this.saveStatus.set('');
     } finally {
       this.saving.set(false);
     }
@@ -200,13 +196,11 @@ export class Classement implements OnInit, OnDestroy {
     if (!salon) return;
     try {
       await this.supabase.refreshSalon(salon.id);
-      const [finalists, officialTop12, officialRanking] = await Promise.all([
+      const [finalists, officialRanking] = await Promise.all([
         this.supabase.getOfficialTop5(salon.id),
-        this.supabase.getOfficialTop12(salon.id),
         this.supabase.getOfficialRanking(salon.id),
       ]);
       this.finalistIds.set(finalists.map(({ candidate_id }) => candidate_id));
-      this.officialTop12Ids.set(officialTop12.map(({ candidate_id }) => candidate_id));
       this.officialRanking.set(officialRanking);
       this.resultsError.set('');
     } catch (error) {

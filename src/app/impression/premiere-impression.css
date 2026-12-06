@@ -64,31 +64,6 @@ h2 {
   filter: brightness(1.04);
 }
 
-.search-label {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 8px;
-  color: var(--gold-dark);
-  font-weight: 700;
-}
-
-.region-search {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 28px;
-  padding: 13px 15px;
-  border: 1px solid #d6bd7f;
-  border-radius: 12px;
-  background: #fffefa;
-  color: var(--ink);
-  font: inherit;
-}
-
-.region-search:focus {
-  border-color: var(--gold);
-  outline: 3px solid #b58a3226;
-}
-
 .candidates-section {
   width: min(100%, 1200px);
   margin: 0 auto;
@@ -216,11 +191,6 @@ h2 {
     font-size: 1.35rem;
   }
 
-  .region-search {
-    min-height: 48px;
-    margin-bottom: 20px;
-    font-size: 16px;
-  }
 }
 
 @media (max-width: 360px) {

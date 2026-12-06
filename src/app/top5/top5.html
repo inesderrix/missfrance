@@ -1,6 +1,6 @@
 <main class="page">
   <section class="top5-section" aria-labelledby="top5-title">
-    <app-page-navigation />
+    <app-page-navigation [statusText]="!top5Locked() && officialIds().length !== 5 ? selectedIds().length + ' / 5 sélectionnées' : ''" />
     <img class="brand-logo" src="/logo.webp" alt="Miss France" />
     <p class="eyebrow">Étape suivante</p>
     <h1 id="top5-title">Mon Top 5</h1>
@@ -11,11 +11,6 @@
     } @else {
       <p class="intro">Choisis les 5 candidates qui iront en finale parmi les 12 qualifiées.</p>
     }
-    @if (!top5Locked() && officialIds().length !== 5) {
-      <p class="selection-count" aria-live="polite">{{ selectedIds().length }} / 5 sélectionnées</p>
-    }
-
-
     @if (loading()) {
       <p role="status">Chargement des candidates qualifiées…</p>
     } @else if (errorMessage()) {
@@ -49,7 +44,7 @@
           <div class="official-list">
             @for (candidate of filteredCandidates(); track candidate.id) {
               @if (officialIds().includes(candidate.id)) {
-                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
+                <p><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}</p>
               }
             }
           </div>
@@ -83,23 +78,18 @@
           <div class="official-list">
             @for (candidate of filteredCandidates(); track candidate.id) {
               @if (officialIds().includes(candidate.id)) {
-                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
+                <p><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}</p>
               }
             }
           </div>
         }
       </section>
     } @else {
-      <label class="search-label" for="region-search">Filtrer par région</label>
-      <input
-        id="region-search"
-        class="region-search"
-        type="search"
-        placeholder="Ex. Bretagne"
-        autocomplete="off"
+      <app-region-search
+        id="top5-region-search"
+        label="Filtrer par région"
         [value]="search()"
-        (input)="updateSearch(searchInput.value)"
-        #searchInput
+        (valueChange)="updateSearch($event)"
       />
 
       <div class="candidate-grid">

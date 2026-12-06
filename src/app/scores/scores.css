@@ -116,17 +116,6 @@ h1 {
   border-radius: 50%;
 }
 
-.first-place-badge {
-  padding: 5px 10px;
-  border: 1px solid #d5b45d;
-  border-radius: 999px;
-  background: #fff8df;
-  color: #795719;
-  font-size: 0.85rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .score-position {
   display: grid;
   width: 32px;
@@ -215,10 +204,6 @@ h1 {
     grid-template-columns: 32px minmax(0, 1fr) auto;
   }
 
-  .first-place-badge {
-    grid-column: 2 / -1;
-    justify-self: start;
-  }
 
   .score-breakdown {
     grid-column: 2 / -1;

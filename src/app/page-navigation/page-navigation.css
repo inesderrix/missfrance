@@ -8,11 +8,28 @@
 }
 
 .page-nav {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   min-height: 44px;
   margin-bottom: 0;
+}
+
+.header-status {
+  position: absolute;
+  left: 50%;
+  max-width: calc(100% - 104px);
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #ead9ad;
+  border-radius: 999px;
+  background: #fffefa;
+  color: var(--gold-dark);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .icon-link {

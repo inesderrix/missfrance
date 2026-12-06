@@ -1,0 +1,21 @@
+<label class="search-label" [for]="id()">{{ label() }}</label>
+<div class="search-control">
+  <input
+    #searchInput
+    class="region-search"
+    type="search"
+    [id]="id()"
+    [placeholder]="placeholder()"
+    [value]="value()"
+    autocomplete="off"
+    (input)="valueChange.emit(searchInput.value)"
+  />
+  @if (value()) {
+    <button
+      class="clear-search"
+      type="button"
+      aria-label="Effacer la recherche"
+      (click)="clearSearch(searchInput)"
+    >×</button>
+  }
+</div>

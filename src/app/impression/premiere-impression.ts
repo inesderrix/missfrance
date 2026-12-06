@@ -1,11 +1,12 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, computed, inject, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { PageNavigation } from '../page-navigation/page-navigation';
+import { RegionSearch } from '../region-search/region-search';
 import { Candidate, CandidateRating, SupabaseService } from '../supabase.service';
 
 @Component({
   selector: 'app-premiere-impression',
-  imports: [PageNavigation],
+  imports: [PageNavigation, RegionSearch],
   templateUrl: './premiere-impression.html',
   styleUrl: './premiere-impression.css',
 })

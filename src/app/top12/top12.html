@@ -1,6 +1,6 @@
 <main class="page">
   <section class="top12-section" aria-labelledby="top12-title">
-    <app-page-navigation />
+    <app-page-navigation [statusText]="!top12Locked() ? selectedIds().length + ' / 12 sélectionnées' : ''" />
     <img class="brand-logo" src="/logo.webp" alt="Miss France" />
     <p class="eyebrow">Étape suivante</p>
     <h1 id="top12-title">Mon Top 12</h1>
@@ -11,21 +11,12 @@
         Les pronostics Top 12 sont verrouillés. En attente des résultats officiels.
       }
     </p>
-    @if (!top12Locked()) {
-      <p class="selection-count" aria-live="polite">{{ selectedIds().length }} / 12 sélectionnées</p>
-    }
-
     @if (!loading() && !errorMessage() && !top12Locked()) {
-      <label class="search-label" for="region-search">Filtrer par région</label>
-      <input
-        id="region-search"
-        class="region-search"
-        type="search"
-        placeholder="Ex. Bretagne"
-        autocomplete="off"
+      <app-region-search
+        id="top12-region-search"
+        label="Filtrer par région"
         [value]="search()"
-        (input)="updateSearch(searchInput.value)"
-        #searchInput
+        (valueChange)="updateSearch($event)"
       />
     }
 
@@ -67,7 +58,7 @@
           <div class="official-list">
             @for (candidate of candidates(); track candidate.id) {
               @if (officialIds().includes(candidate.id)) {
-                <p class="announced-candidate"><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }} <span aria-label="Annoncée">✓</span></p>
+                <p><strong>{{ candidate.region }}</strong> — {{ candidate.prenom }} {{ candidate.nom }}</p>
               }
             }
           </div>

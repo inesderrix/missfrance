@@ -31,4 +31,7 @@
       </svg>
     </a>
   }
+  @if (statusText) {
+    <span class="header-status" aria-live="polite">{{ statusText }}</span>
+  }
 </nav>
