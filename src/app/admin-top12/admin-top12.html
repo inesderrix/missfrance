@@ -18,34 +18,60 @@
       <p class="status">Statut : <strong>{{ currentSalon.statut }}</strong></p>
       <p class="status">Étape actuelle : <strong>{{ currentStageLabel() }}</strong></p>
 
+      <details class="players-section">
+        <summary class="players-heading">
+          <h2 id="room-players-title">Joueurs</h2>
+          <span class="players-count" aria-live="polite">
+            {{ roomPlayers().length }} joueur{{ roomPlayers().length > 1 ? 's' : '' }}
+          </span>
+        </summary>
+        @if (playersError()) {
+          <p class="error" role="alert">{{ playersError() }}</p>
+        } @else if (roomPlayers().length === 0) {
+          <p>Aucun joueur n’est encore inscrit dans ce salon.</p>
+        } @else {
+          <ul class="room-player-list">
+            @for (player of roomPlayers(); track player.id) {
+              <li>{{ player.pseudo }}</li>
+            }
+          </ul>
+        }
+      </details>
+
       <details class="progress-section">
         <summary><h2 id="progress-title">Suivi des étapes</h2></summary>
         <div class="progress-grid">
           <article class="progress-item">
-            <span>Pronostics Top 12</span>
-            <strong
-              class="progress-badge"
-              [class.complete]="predictionsLocked()"
-              [class.pending]="!predictionsLocked()"
-            >
-              @if (top12Validated()) {
-                Top 12 verrouillés · Top 5 {{ currentSalon.statut === 'ouvert' ? 'ouverts' : 'verrouillés' }}
-              } @else {
-                {{ predictionsLocked() ? 'Verrouillés' : 'Ouverts' }}
-              }
-            </strong>
-            <p>
-              @if (top12Validated()) {
-                Les choix Top 12 restent figés.
-                {{ currentSalon.statut === 'ouvert'
-                  ? 'Les joueurs peuvent saisir leur Top 5.'
-                  : 'Les pronostics Top 5 sont verrouillés.' }}
-              } @else {
-                {{ predictionsLocked()
-                  ? 'Les joueurs ne peuvent plus modifier leurs choix.'
-                  : 'À verrouiller avant de saisir les résultats.' }}
-              }
-            </p>
+            @if (currentSalon.etape === 'premiere_impression') {
+              <span>Étape actuelle</span>
+              <strong class="progress-badge complete">Première impression</strong>
+              <p>Les joueurs découvrent et notent les candidates.</p>
+            } @else {
+              <span>Pronostics Top 12</span>
+              <strong
+                class="progress-badge"
+                [class.complete]="predictionsLocked()"
+                [class.pending]="!predictionsLocked()"
+              >
+                @if (top12Validated()) {
+                  Top 12 verrouillés · Top 5 {{ currentSalon.statut === 'ouvert' ? 'ouverts' : 'verrouillés' }}
+                } @else {
+                  {{ predictionsLocked() ? 'Verrouillés' : 'Ouverts' }}
+                }
+              </strong>
+              <p>
+                @if (top12Validated()) {
+                  Les choix Top 12 restent figés.
+                  {{ currentSalon.statut === 'ouvert'
+                    ? 'Les joueurs peuvent saisir leur Top 5.'
+                    : 'Les pronostics Top 5 sont verrouillés.' }}
+                } @else {
+                  {{ predictionsLocked()
+                    ? 'Les joueurs ne peuvent plus modifier leurs choix.'
+                    : 'À verrouiller avant de saisir les résultats.' }}
+                }
+              </p>
+            }
           </article>
           <article class="progress-item">
             <span>Résultat Top 12</span>
@@ -120,7 +146,7 @@
             [disabled]="saving()"
             (click)="advanceToTop12()"
           >
-            {{ saving() ? 'Passage au Top 12…' : 'Passer tout le monde au Top 12' }}
+            {{ saving() ? 'Passage au Top 12…' : 'Passer au Top 12' }}
           </button>
         </details>
       } @else if (!predictionsLocked()) {

@@ -138,6 +138,7 @@ h1 {
 }
 
 .progress-section > summary,
+.players-section > summary,
 .stage-card > summary,
 .predictions-section > summary {
   display: flex;
@@ -147,14 +148,24 @@ h1 {
   cursor: pointer;
   list-style: none;
 }
+.players-heading {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.players-count {
+  margin-left: auto;
+}
 
 .progress-section > summary::-webkit-details-marker,
+.players-section > summary::-webkit-details-marker,
 .stage-card > summary::-webkit-details-marker,
 .predictions-section > summary::-webkit-details-marker {
   display: none;
 }
 
 .progress-section > summary::after,
+.players-section > summary::after,
 .stage-card > summary::after,
 .predictions-section > summary::after {
   content: '+';
@@ -164,18 +175,21 @@ h1 {
 }
 
 .progress-section[open] > summary,
+.players-section[open] > summary,
 .stage-card[open] > summary,
 .predictions-section[open] > summary {
   margin-bottom: 20px;
 }
 
 .progress-section[open] > summary::after,
+.players-section[open] > summary::after,
 .stage-card[open] > summary::after,
 .predictions-section[open] > summary::after {
   content: '−';
 }
 
 .progress-section > summary h2,
+.players-section > summary h2,
 .stage-card > summary h2,
 .predictions-section > summary h2 {
   margin: 0;

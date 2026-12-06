@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { Component, computed, inject, OnInit, PLATFORM_ID, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, PLATFORM_ID, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageNavigation } from '../page-navigation/page-navigation';
 import {
@@ -43,11 +43,14 @@ interface AdminPlayerScore extends PlayerPrediction {
   templateUrl: './admin-top12.html',
   styleUrl: './admin-top12.css',
 })
-export class AdminTop12 implements OnInit {
+export class AdminTop12 implements OnInit, OnDestroy {
   private readonly supabase = inject(SupabaseService);
   private readonly route = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);
+  private playersRefreshTimer?: ReturnType<typeof setInterval>;
+  private playersRefreshing = false;
   readonly candidates = signal<Candidate[]>([]);
+  readonly roomPlayers = signal<RoomPlayer[]>([]);
   readonly officialIds = signal<number[]>([]);
   readonly officialTop5Ids = signal<number[]>([]);
   readonly rankingIds = signal<number[]>([]);
@@ -124,6 +127,7 @@ export class AdminTop12 implements OnInit {
   readonly locking = signal(false);
   readonly saving = signal(false);
   readonly errorMessage = signal('');
+  readonly playersError = signal('');
   readonly search = signal('');
   readonly filteredCandidates = computed(() => {
     const search = this.search().trim().toLocaleLowerCase('fr');
@@ -154,13 +158,15 @@ export class AdminTop12 implements OnInit {
         return;
       }
 
-      const [candidates, officialResults, officialTop5, officialRanking] = await Promise.all([
+      const [candidates, officialResults, officialTop5, officialRanking, roomPlayers] = await Promise.all([
         this.supabase.getCandidates(),
         this.supabase.getOfficialTop12(salon.id),
         this.supabase.getOfficialTop5(salon.id),
         this.supabase.getOfficialRanking(salon.id),
+        this.supabase.getRoomPlayers(salon.id),
       ]);
       this.candidates.set(candidates);
+      this.roomPlayers.set(roomPlayers);
       const officialIds = officialResults.map(({ candidate_id }) => candidate_id);
       this.officialIds.set(officialIds);
       const top5Ids = officialTop5.map(({ candidate_id }) => candidate_id);
@@ -194,6 +200,29 @@ export class AdminTop12 implements OnInit {
       this.errorMessage.set('Impossible de charger les données du salon. Réessaie plus tard.');
     } finally {
       this.loading.set(false);
+      if (this.isAdmin()) {
+        this.playersRefreshTimer = setInterval(() => void this.refreshRoomPlayers(), 5000);
+      }
+    }
+  }
+
+  ngOnDestroy() {
+    if (this.playersRefreshTimer) clearInterval(this.playersRefreshTimer);
+  }
+
+  private async refreshRoomPlayers() {
+    const salon = this.salon();
+    if (!salon || this.playersRefreshing || !this.isAdmin()) return;
+
+    this.playersRefreshing = true;
+    try {
+      this.roomPlayers.set(await this.supabase.getRoomPlayers(salon.id));
+      this.playersError.set('');
+    } catch (error) {
+      console.error('Impossible d’actualiser la liste des joueurs du salon.', error);
+      this.playersError.set('La liste des joueurs n’a pas pu être actualisée.');
+    } finally {
+      this.playersRefreshing = false;
     }
   }
 
