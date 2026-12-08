@@ -38,6 +38,15 @@ interface AdminPlayerScore extends PlayerPrediction {
   total: number;
 }
 
+type PendingAdminConfirmation =
+  | { kind: 'publication'; candidate: Candidate; stage: 'top12' | 'top5' }
+  | {
+      kind: 'ranking';
+      candidate: Candidate;
+      rank: number;
+      firstDauphine?: Candidate;
+    };
+
 @Component({
   selector: 'app-admin-top12',
   imports: [PageNavigation, RegionSearch, RouterLink],
@@ -128,12 +137,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
   readonly errorMessage = signal('');
   readonly playersError = signal('');
   readonly search = signal('');
-  readonly pendingPublication = signal<{ candidate: Candidate; stage: 'top12' | 'top5' } | null>(null);
-  readonly pendingRankingAnnouncement = signal<{
-    candidate: Candidate;
-    rank: number;
-    firstDauphine?: Candidate;
-  } | null>(null);
+  readonly pendingConfirmation = signal<PendingAdminConfirmation | null>(null);
   readonly filteredCandidates = computed(() => {
     const search = this.search().trim().toLocaleLowerCase('fr');
     return this.candidates().filter(
@@ -299,7 +303,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
 
     const candidate = this.candidates().find(({ id }) => id === candidateId);
     if (!candidate || !isPlatformBrowser(this.platformId)) return;
-    this.pendingPublication.set({ candidate, stage: 'top5' });
+    this.pendingConfirmation.set({ kind: 'publication', candidate, stage: 'top5' });
   }
 
   nextRankingAnnouncementRank(): number | null {
@@ -350,17 +354,23 @@ export class AdminTop12 implements OnInit, OnDestroy {
     }
 
     this.errorMessage.set('');
-    this.pendingRankingAnnouncement.set({ candidate, rank: nextRank, firstDauphine });
+    this.pendingConfirmation.set({
+      kind: 'ranking',
+      candidate,
+      rank: nextRank,
+      firstDauphine,
+    });
   }
 
-  cancelRankingAnnouncement() {
-    if (!this.saving()) this.pendingRankingAnnouncement.set(null);
+  cancelConfirmation() {
+    if (!this.saving()) this.pendingConfirmation.set(null);
   }
 
-  async confirmRankingAnnouncement() {
-    const pending = this.pendingRankingAnnouncement();
+  private async confirmRankingAnnouncement(
+    pending: Extract<PendingAdminConfirmation, { kind: 'ranking' }>,
+  ) {
     const salon = this.salon();
-    if (!pending || !salon || !this.isAdmin() || this.saving()) return;
+    if (!salon || !this.isAdmin() || this.saving()) return;
 
     const announcedIds = new Set(this.officialRanking().map(({ candidate_id }) => candidate_id));
     if (
@@ -370,7 +380,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
       !this.officialTop5Ids().includes(pending.candidate.id) ||
       announcedIds.has(pending.candidate.id)
     ) {
-      this.pendingRankingAnnouncement.set(null);
+      this.pendingConfirmation.set(null);
       this.errorMessage.set('Cette annonce n’est plus disponible. Actualise la page avant de continuer.');
       return;
     }
@@ -397,7 +407,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
         await this.supabase.refreshSalon(salon.id);
         await this.loadRankingPlayerPredictions(salon.id);
       }
-      this.pendingRankingAnnouncement.set(null);
+      this.pendingConfirmation.set(null);
     } catch (error) {
       console.error('Impossible de publier cette annonce du classement officiel.', error);
       this.errorMessage.set(
@@ -514,17 +524,18 @@ export class AdminTop12 implements OnInit, OnDestroy {
 
     const candidate = this.candidates().find(({ id }) => id === candidateId);
     if (!candidate || !isPlatformBrowser(this.platformId)) return;
-    this.pendingPublication.set({ candidate, stage: 'top12' });
+    this.pendingConfirmation.set({ kind: 'publication', candidate, stage: 'top12' });
   }
 
-  cancelPublication() {
-    if (!this.saving()) this.pendingPublication.set(null);
-  }
-
-  async confirmPublication() {
-    const pending = this.pendingPublication();
+  async confirmConfirmation() {
+    const pending = this.pendingConfirmation();
     const salon = this.salon();
     if (!pending || !salon || !this.isAdmin() || this.saving()) return;
+
+    if (pending.kind === 'ranking') {
+      await this.confirmRankingAnnouncement(pending);
+      return;
+    }
 
     this.errorMessage.set('');
     this.saving.set(true);
@@ -550,7 +561,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
         this.officialTop5Ids.set(ids);
         await this.loadTop5PlayerPredictions(salon.id);
       }
-      this.pendingPublication.set(null);
+      this.pendingConfirmation.set(null);
     } catch (error) {
       console.error('Impossible de publier la candidate dans le résultat officiel.', error);
       this.errorMessage.set(

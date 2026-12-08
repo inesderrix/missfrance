@@ -259,6 +259,11 @@ h1 {
   font-weight: 700;
 }
 
+.top12-search {
+  display: block;
+  margin-top: 20px;
+}
+
 .candidate-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -320,6 +325,11 @@ h1 {
   cursor: pointer;
   font: inherit;
   font-weight: 700;
+}
+
+.full-width-button {
+  display: block;
+  width: 100%;
 }
 
 .select-button {

@@ -91,7 +91,7 @@
               [class.complete]="top5Validated()"
               [class.pending]="!top5Validated()"
             >
-              @if (top5Validated()) {
+              @if (currentSalon.etape === 'classement') {
                 Validé
               } @else if (!top12Validated()) {
                 En attente du Top 12
@@ -131,13 +131,13 @@
         </div>
       </details>
 
-      @if (errorMessage() && !pendingPublication() && !pendingRankingAnnouncement()) {
+      @if (errorMessage() && !pendingConfirmation()) {
         <p class="error" role="alert">{{ errorMessage() }}</p>
       }
 
-      @if (currentSalon.etape === 'premiere_impression') {
-        <details class="stage-card" [open]="currentSalon.etape === 'premiere_impression'">
-          <summary><h2>Première impression</h2></summary>
+      <details class="stage-card" [open]="currentSalon.etape === 'premiere_impression'">
+        <summary><h2>Première impression</h2></summary>
+        @if (currentSalon.etape === 'premiere_impression') {
           <p>
             Les joueurs peuvent découvrir et noter les candidates. Quand tout le monde est prêt,
             fais passer le salon au Top 12.
@@ -150,16 +150,22 @@
           >
             {{ saving() ? 'Passage au Top 12…' : 'Passer au Top 12' }}
           </button>
-        </details>
-      } @else if (!predictionsLocked()) {
+        } @else {
+          <p class="success">Cette étape est terminée. Le salon est passé au Top 12.</p>
+        }
+      </details>
+
+      @if (currentSalon.etape === 'top12' && !predictionsLocked()) {
         <details class="stage-card" [open]="currentSalon.etape === 'top12'">
-          <summary><h2>Avant l’émission</h2></summary>
+          <summary><h2>Pronostics top 12</h2></summary>
           <p>Verrouille les pronostics avant l’annonce du Top 12. Les joueurs ne pourront plus modifier leurs choix.</p>
-          <button type="button" class="primary" [disabled]="locking()" (click)="lockPredictions()">
-            {{ locking() ? 'Verrouillage…' : 'Verrouiller les pronostics' }}
+          <button type="button" class="primary full-width-button" [disabled]="locking()" (click)="lockPredictions()">
+            {{ locking() ? 'Verrouillage…' : 'Verrouiller les pronostics du top 12' }}
           </button>
         </details>
-      } @else {
+      }
+
+      @if (currentSalon.etape !== 'premiere_impression' && predictionsLocked()) {
         <details class="stage-card" [open]="currentSalon.etape === 'top12'">
           <summary><h2>Top 12 annoncé</h2></summary>
           @if (officialIds().length === 12) {
@@ -169,16 +175,31 @@
             } @else {
               <p>Le salon est passé à l’étape Top 5.</p>
             }
-          } @else {
-            <p>Publie les candidates au fur et à mesure de leur annonce. {{ officialIds().length }} / 12 déjà annoncées.</p>
           }
           @if (officialIds().length < 12) {
             <p class="selection-count" aria-live="polite">{{ officialIds().length }} / 12 annoncées</p>
           }
 
           @if (officialIds().length < 12) {
+            @if (officialIds().length > 0) {
+              <div class="official-grid">
+                @for (candidate of candidates(); track candidate.id) {
+                  @if (isOfficialTop12Candidate(candidate.id)) {
+                    <article class="official-candidate">
+                      <img
+                        [src]="getPhotoUrl(candidate)"
+                        [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
+                      />
+                      <p><strong>{{ candidate.region }}</strong><br />{{ candidate.prenom }} {{ candidate.nom }}</p>
+                    </article>
+                  }
+                }
+              </div>
+            }
+
             <app-region-search
               id="admin-candidate-search"
+              class="top12-search"
               label="Filtrer par région"
               [value]="search()"
               (valueChange)="updateSearch($event)"
@@ -186,29 +207,27 @@
 
             <div class="candidate-grid">
               @for (candidate of filteredCandidates(); track candidate.id) {
-                <article class="candidate-card">
-                  <img
-                    [src]="getPhotoUrl(candidate)"
-                    [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
-                    loading="lazy"
-                  />
-                  <div class="candidate-info">
-                    <h3>{{ candidate.region }}</h3>
-                    <p class="candidate-name">{{ candidate.prenom }} {{ candidate.nom }} · {{ candidate.age }} ans</p>
-                    <button
-                      type="button"
-                      class="select-button"
-                      [disabled]="saving() || isOfficialTop12Candidate(candidate.id)"
-                      (click)="publishTop12(candidate.id)"
-                    >
-                      @if (isOfficialTop12Candidate(candidate.id)) {
-                        ✓ Annoncée
-                      } @else {
+                @if (!isOfficialTop12Candidate(candidate.id)) {
+                  <article class="candidate-card">
+                    <img
+                      [src]="getPhotoUrl(candidate)"
+                      [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
+                      loading="lazy"
+                    />
+                    <div class="candidate-info">
+                      <h3>{{ candidate.region }}</h3>
+                      <p class="candidate-name">{{ candidate.prenom }} {{ candidate.nom }} · {{ candidate.age }} ans</p>
+                      <button
+                        type="button"
+                        class="select-button"
+                        [disabled]="saving()"
+                        (click)="publishTop12(candidate.id)"
+                      >
                         Publier cette candidate
-                      }
-                    </button>
-                  </div>
-                </article>
+                      </button>
+                    </div>
+                  </article>
+                }
               }
             </div>
           } @else {
@@ -264,7 +283,7 @@
               [disabled]="saving()"
               (click)="reopenForTop5()"
             >
-              {{ saving() ? 'Passage…' : 'Passer à l’étape Top 5' }}
+              {{ saving() ? 'Passage…' : 'Passer au Top 5' }}
             </button>
           }
         </details>
@@ -278,14 +297,12 @@
             <summary>
               <h2 id="top5-title">
                 {{ currentSalon.etape === 'top5' && currentSalon.statut === 'ouvert'
-                  ? 'Avant l’annonce du Top 5'
+                  ? 'Pronostics Top 5'
                   : 'Top 5 annoncé' }}
               </h2>
             </summary>
             @if (officialTop5Ids().length === 5) {
               <p class="success">Le résultat officiel du Top 5 est complet.</p>
-            } @else {
-              <p>{{ officialTop5Ids().length }} / 5 candidates annoncées.</p>
             }
             @if (officialTop5Ids().length > 0) {
               <div class="official-grid">
@@ -312,9 +329,8 @@
                   {{ locking() ? 'Verrouillage…' : 'Verrouiller les pronostics Top 5' }}
                 </button>
               } @else {
-                <p class="success">Les pronostics Top 5 sont verrouillés. Publie les candidates annoncées une par une.</p>
-                <p class="selection-count" aria-live="polite">{{ officialTop5Ids().length }} / 5 annoncées</p>
                 @if (officialTop5Ids().length < 5) {
+                  <p class="selection-count" aria-live="polite">{{ officialTop5Ids().length }} / 5 annoncées</p>
                   <div class="candidate-grid">
                     @for (candidate of candidates(); track candidate.id) {
                       @if (officialIds().includes(candidate.id) && !officialTop5Ids().includes(candidate.id)) {
@@ -350,7 +366,7 @@
               class="predictions-section"
               [open]="currentSalon.etape === 'top5' && officialTop5Ids().length > 0"
             >
-              <summary><h2 id="top5-predictions-title">Pronostics Top 5 des joueurs</h2></summary>
+              <summary><h2 id="top5-predictions-title">Pronostics des joueurs</h2></summary>
               @if (top5PlayerPredictions().length === 0) {
                 <p>Aucun joueur n’est enregistré dans ce salon.</p>
               } @else {
@@ -380,30 +396,28 @@
                 }
               }
               @if (officialTop5Ids().length === 5 && currentSalon.etape === 'top5' && currentSalon.statut === 'verrouille') {
-                <p>Les bonnes réponses sont affichées. Quand tu es prête, passe tout le salon à l’étape suivante.</p>
+                <p>Quand tu es prête, passe tout le salon à l’étape suivante.</p>
                 <button
                   type="button"
                   class="primary publish-button"
                   [disabled]="saving()"
                   (click)="reopenForRanking()"
                 >
-                  {{ saving() ? 'Passage…' : 'Passer à l’étape Classement' }}
+                  {{ saving() ? 'Passage…' : 'Passer au Classement' }}
                 </button>
               }
             </details>
           }
         }
 
-        @if (top5Validated()) {
+        @if (currentSalon.etape === 'classement') {
           <details
             class="stage-card"
             [open]="currentSalon.etape === 'classement'"
             aria-labelledby="ranking-title"
           >
             <summary><h2 id="ranking-title">Classement final</h2></summary>
-            @if (currentSalon.etape !== 'classement' && !rankingValidated()) {
-              <p>Cette étape s’ouvrira après le passage au classement final.</p>
-            } @else if (rankingValidated()) {
+            @if (currentSalon.etape === 'classement' && rankingValidated()) {
               <p class="success">Le classement officiel est publié. Le salon est terminé.</p>
               <ol class="ranking-list">
                 @for (result of officialRanking(); track result.rang) {
@@ -417,7 +431,7 @@
               </ol>
             } @else if (currentSalon.statut === 'ouvert') {
               <p>Les joueurs peuvent classer les 5 candidates du Top 5.</p>
-              <p>Verrouille les pronostics lorsque le classement est annoncé.</p>
+              <p>Verrouille les pronostics avant que le top 5 est annoncé.</p>
               <button
                 type="button"
                 class="primary publish-button"
@@ -479,12 +493,15 @@
             }
           </details>
 
-          @if (currentSalon.statut === 'verrouille' || currentSalon.statut === 'termine') {
+          @if (
+            currentSalon.etape === 'classement' &&
+            (currentSalon.statut === 'verrouille' || currentSalon.statut === 'termine')
+          ) {
             <details
               class="predictions-section"
               [open]="currentSalon.etape === 'classement' && rankingValidated()"
             >
-              <summary><h2 id="ranking-predictions-title">Pronostics du classement des joueurs</h2></summary>
+              <summary><h2 id="ranking-predictions-title">Pronostics des joueurs</h2></summary>
               @if (rankingPlayerPredictions().length === 0) {
                 <p>Aucun joueur n’est enregistré dans ce salon.</p>
               } @else {
@@ -516,7 +533,7 @@
             </details>
           }
 
-          @if (rankingValidated()) {
+          @if (currentSalon.etape === 'classement' && rankingValidated()) {
             <details
               class="predictions-section"
               [open]="currentSalon.etape === 'classement' && rankingValidated()"
@@ -546,7 +563,7 @@
       }
     }
   </section>
-  @if (pendingPublication(); as pending) {
+  @if (pendingConfirmation(); as pending) {
     <div class="publication-dialog-backdrop">
       <section
         class="publication-dialog"
@@ -555,64 +572,38 @@
         aria-labelledby="publication-dialog-title"
         aria-describedby="publication-dialog-description"
       >
-        <h2 id="publication-dialog-title">Confirmer la publication</h2>
-        <p id="publication-dialog-description">
-          Publier <strong>{{ pending.candidate.region }}</strong>
-          dans le Top {{ pending.stage === 'top12' ? '12' : '5' }} ?
-        </p>
-        @if (errorMessage()) {
-          <p class="error" role="alert">{{ errorMessage() }}</p>
-        }
-        <div class="publication-dialog-actions">
-          <button type="button" class="secondary" [disabled]="saving()" (click)="cancelPublication()">
-            Annuler
-          </button>
-          <button type="button" class="primary" [disabled]="saving()" (click)="confirmPublication()">
-            {{ saving() ? 'Publication…' : 'Confirmer' }}
-          </button>
-        </div>
-      </section>
-    </div>
-  }
-  @if (pendingRankingAnnouncement(); as pending) {
-    <div class="publication-dialog-backdrop">
-      <section
-        class="publication-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ranking-announcement-dialog-title"
-        aria-describedby="ranking-announcement-dialog-description"
-      >
-        <h2 id="ranking-announcement-dialog-title">Confirmer l’annonce</h2>
-        <p id="ranking-announcement-dialog-description">
-          Annoncer <strong>{{ pending.candidate.region }}</strong> comme
-          <strong>{{ rankingLabel(pending.rank) }}</strong> ?
-        </p>
-        @if (pending.firstDauphine) {
-          <p>
-            La candidate restante, <strong>{{ pending.firstDauphine.region }}</strong>,
-            sera automatiquement annoncée comme 1re dauphine.
+        <h2 id="publication-dialog-title">Confirmer</h2>
+        @if (pending.kind === 'publication') {
+          <p id="publication-dialog-description">
+            Publier <strong>{{ pending.candidate.region }}</strong>
+            dans le Top {{ pending.stage === 'top12' ? '12' : '5' }} ?
           </p>
+        } @else {
+          <p id="publication-dialog-description">
+            Annoncer <strong>{{ pending.candidate.region }}</strong> comme
+            <strong>{{ rankingLabel(pending.rank) }}</strong> ?
+          </p>
+          @if (pending.firstDauphine) {
+            <p>
+              La candidate restante, <strong>{{ pending.firstDauphine.region }}</strong>,
+              sera automatiquement annoncée comme 1re dauphine.
+            </p>
+          }
         }
         @if (errorMessage()) {
           <p class="error" role="alert">{{ errorMessage() }}</p>
         }
         <div class="publication-dialog-actions">
-          <button
-            type="button"
-            class="secondary"
-            [disabled]="saving()"
-            (click)="cancelRankingAnnouncement()"
-          >
+          @if (pending.kind === 'publication' && pending.stage === 'top12') {
+            <p class="publication-count">{{ officialIds().length }} / 12</p>
+          } @else if (pending.kind === 'publication') {
+            <p class="publication-count">{{ officialTop5Ids().length }} / 5</p>
+          }
+          <button type="button" class="secondary" [disabled]="saving()" (click)="cancelConfirmation()">
             Annuler
           </button>
-          <button
-            type="button"
-            class="primary"
-            [disabled]="saving()"
-            (click)="confirmRankingAnnouncement()"
-          >
-            {{ saving() ? 'Annonce…' : 'Confirmer l’annonce' }}
+          <button type="button" class="primary" [disabled]="saving()" (click)="confirmConfirmation()">
+            {{ saving() ? 'Confirmation…' : 'Confirmer' }}
           </button>
         </div>
       </section>

@@ -55,11 +55,18 @@ export class Top5 implements OnInit, OnDestroy {
   readonly filteredCandidates = computed(() => {
     const qualifiedIds = new Set(this.qualifiedIds());
     const search = this.search().trim().toLocaleLowerCase('fr');
-    return this.candidates().filter(
-      (candidate) =>
-        qualifiedIds.has(candidate.id) &&
-        (!search || candidate.region.toLocaleLowerCase('fr').includes(search)),
-    );
+    const ratings = this.ratings();
+    return this.candidates()
+      .filter(
+        (candidate) =>
+          qualifiedIds.has(candidate.id) &&
+          (!search || candidate.region.toLocaleLowerCase('fr').includes(search)),
+      )
+      .sort(
+        (a, b) =>
+          (ratings[b.id] ?? 0) - (ratings[a.id] ?? 0) ||
+          a.region.localeCompare(b.region, 'fr'),
+      );
   });
   readonly selectedCandidates = computed(() =>
     this.selectedIds()
