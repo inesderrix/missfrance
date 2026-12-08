@@ -3,6 +3,20 @@ import { Component, computed, inject, OnDestroy, OnInit, PLATFORM_ID, signal } f
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PageNavigation } from '../page-navigation/page-navigation';
 import { RegionSearch } from '../region-search/region-search';
+import { AdminConfirmationDialog } from './components/dialog/admin-confirmation-dialog';
+import { AdminOverview } from './components/overview/admin-overview';
+import { AdminPlayerPredictions } from './components/predictions/admin-player-predictions';
+import {
+  calculateAdminScoreboard,
+  groupRankedPredictions,
+  groupUnrankedPredictions,
+} from './shared/admin-predictions.utils';
+import {
+  AdminPlayerScore,
+  PendingAdminConfirmation,
+  PlayerPrediction,
+  PlayerRankPrediction,
+} from './shared/admin.models';
 import {
   Candidate,
   OfficialTop12Candidate,
@@ -13,47 +27,24 @@ import {
   RoomTop12Prediction,
   Salon,
   getSalonStageRoute,
-  getRankingPoints,
   getRankingPredictionPoints,
   SupabaseService,
 } from '../supabase.service';
 
-interface PlayerPrediction {
-  joueurId: string;
-  pseudo: string;
-  candidateIds: number[];
-}
-
-interface PlayerRankPrediction {
-  joueurId: string;
-  pseudo: string;
-  candidateIds: number[];
-}
-
-interface AdminPlayerScore extends PlayerPrediction {
-  top12Points: number;
-  top5Points: number;
-  dauphinePoints: number;
-  missFrancePoints: number;
-  total: number;
-}
-
-type PendingAdminConfirmation =
-  | { kind: 'publication'; candidate: Candidate; stage: 'top12' | 'top5' }
-  | {
-      kind: 'ranking';
-      candidate: Candidate;
-      rank: number;
-      firstDauphine?: Candidate;
-    };
-
 @Component({
-  selector: 'app-admin-top12',
-  imports: [PageNavigation, RegionSearch, RouterLink],
-  templateUrl: './admin-top12.html',
-  styleUrl: './admin-top12.css',
+  selector: 'app-admin',
+  imports: [
+    PageNavigation,
+    RegionSearch,
+    RouterLink,
+    AdminOverview,
+    AdminConfirmationDialog,
+    AdminPlayerPredictions,
+  ],
+  templateUrl: './admin.html',
+  styleUrl: './admin.css',
 })
-export class AdminTop12 implements OnInit, OnDestroy {
+export class Admin implements OnInit, OnDestroy {
   private readonly supabase = inject(SupabaseService);
   private readonly route = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);
@@ -100,36 +91,14 @@ export class AdminTop12 implements OnInit, OnDestroy {
       : this.currentStageRoute();
   });
   readonly scoreboard = computed<AdminPlayerScore[]>(() => {
-    const officialTop12 = new Set(this.officialIds());
-    const officialTop5 = new Set(this.officialTop5Ids());
-    const top5ByPlayer = new Map(
-      this.top5PlayerPredictions().map((player) => [player.joueurId, player.candidateIds]),
+    return calculateAdminScoreboard(
+      this.playerPredictions(),
+      this.top5PlayerPredictions(),
+      this.rankingPlayerPredictions(),
+      this.officialIds(),
+      this.officialTop5Ids(),
+      this.officialRanking(),
     );
-    const rankingByPlayer = new Map(
-      this.rankingPlayerPredictions().map((player) => [player.joueurId, player.candidateIds]),
-    );
-
-    return this.playerPredictions()
-      .map((player) => {
-        const top12Points = player.candidateIds.filter((id) => officialTop12.has(id)).length;
-        const top5Points = (top5ByPlayer.get(player.joueurId) ?? [])
-          .filter((id) => officialTop5.has(id)).length;
-        const rankedCandidates = rankingByPlayer.get(player.joueurId) ?? [];
-        const { dauphinePoints, missFrancePoints } = getRankingPoints(
-          rankedCandidates,
-          this.officialRanking(),
-        );
-
-        return {
-          ...player,
-          top12Points,
-          top5Points,
-          dauphinePoints,
-          missFrancePoints,
-          total: top12Points + top5Points + dauphinePoints + missFrancePoints,
-        };
-      })
-      .sort((a, b) => b.total - a.total || a.pseudo.localeCompare(b.pseudo, 'fr'));
   });
   readonly loading = signal(true);
   readonly locking = signal(false);
@@ -661,7 +630,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
       this.supabase.getRoomPlayers(salonId),
       this.supabase.getRoomTop12Predictions(salonId),
     ]);
-    this.playerPredictions.set(this.groupUnrankedPredictions(players, predictions));
+    this.playerPredictions.set(groupUnrankedPredictions(players, predictions));
   }
 
   private async loadTop5PlayerPredictions(salonId: string) {
@@ -669,34 +638,7 @@ export class AdminTop12 implements OnInit, OnDestroy {
       this.supabase.getRoomPlayers(salonId),
       this.supabase.getRoomTop5Predictions(salonId),
     ]);
-    this.top5PlayerPredictions.set(this.groupUnrankedPredictions(players, predictions));
-  }
-
-  private groupUnrankedPredictions(
-    players: RoomPlayer[],
-    predictions: RoomTop12Prediction[],
-  ): PlayerPrediction[] {
-    const grouped = new Map<string, PlayerPrediction>();
-
-    for (const player of players) {
-      grouped.set(player.id, {
-        joueurId: player.id,
-        pseudo: player.pseudo,
-        candidateIds: [],
-      });
-    }
-
-    for (const prediction of predictions) {
-      const player = grouped.get(prediction.joueur_id) ?? {
-        joueurId: prediction.joueur_id,
-        pseudo: prediction.pseudo,
-        candidateIds: [],
-      };
-      player.candidateIds.push(prediction.candidate_id);
-      grouped.set(prediction.joueur_id, player);
-    }
-
-    return [...grouped.values()];
+    this.top5PlayerPredictions.set(groupUnrankedPredictions(players, predictions));
   }
 
   private async loadRankingPlayerPredictions(salonId: string) {
@@ -704,18 +646,6 @@ export class AdminTop12 implements OnInit, OnDestroy {
       this.supabase.getRoomPlayers(salonId),
       this.supabase.getRoomRankingPredictions(salonId),
     ]);
-    const grouped = new Map<string, PlayerRankPrediction>();
-    for (const player of players) {
-      grouped.set(player.id, {
-        joueurId: player.id,
-        pseudo: player.pseudo,
-        candidateIds: [],
-      });
-    }
-    for (const prediction of predictions) {
-      const player = grouped.get(prediction.joueur_id);
-      if (player) player.candidateIds[prediction.rang - 1] = prediction.candidate_id;
-    }
-    this.rankingPlayerPredictions.set([...grouped.values()]);
+    this.rankingPlayerPredictions.set(groupRankedPredictions(players, predictions));
   }
 }

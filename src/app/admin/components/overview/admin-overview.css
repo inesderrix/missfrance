@@ -1,0 +1,109 @@
+.progress-section {
+  margin: 24px auto;
+  padding: 24px;
+  border: 1px solid #ead9ad;
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow: 0 12px 32px #7957191f;
+}
+
+.progress-section > summary,
+.players-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.players-heading {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.players-count {
+  margin-left: auto;
+}
+
+.progress-section > summary::-webkit-details-marker,
+.players-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.progress-section > summary::after,
+.players-section > summary::after {
+  content: '+';
+  color: var(--gold-dark);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.progress-section[open] > summary,
+.players-section[open] > summary {
+  margin-bottom: 20px;
+}
+
+.progress-section[open] > summary::after,
+.players-section[open] > summary::after {
+  content: '−';
+}
+
+.progress-section > summary h2,
+.players-section > summary h2 {
+  margin: 0;
+  color: var(--gold-dark);
+}
+
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.progress-item {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #ead9ad;
+  border-radius: 12px;
+  background: #fffaf0;
+}
+
+.progress-item > span {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.progress-item p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.progress-badge {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.progress-badge.complete {
+  background: #e7f3df;
+  color: #315d2b;
+}
+
+.progress-badge.pending {
+  background: #fff0cf;
+  color: #805c12;
+}
+
+.error {
+  color: #b42318;
+  text-align: center;
+}
+
+:host {
+  display: contents;
+}

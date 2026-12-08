@@ -23,7 +23,6 @@ export const routes: Routes = [
   },
   {
     path: 'admin/top12',
-    loadComponent: () =>
-      import('./admin-top12/admin-top12').then((module) => module.AdminTop12),
+    loadComponent: () => import('./admin/admin').then((module) => module.Admin),
   },
 ];

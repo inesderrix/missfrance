@@ -1,0 +1,116 @@
+<details class="players-section">
+  <summary class="players-heading">
+    <h2 id="room-players-title">Joueurs</h2>
+    <span class="players-count" aria-live="polite">
+      {{ roomPlayers().length }} joueur{{ roomPlayers().length > 1 ? 's' : '' }}
+    </span>
+  </summary>
+  @if (playersError()) {
+    <p class="error" role="alert">{{ playersError() }}</p>
+  } @else if (roomPlayers().length === 0) {
+    <p>Aucun joueur n’est encore inscrit dans ce salon.</p>
+  } @else {
+    <ul class="room-player-list">
+      @for (player of roomPlayers(); track player.id) {
+        <li>{{ player.pseudo }}</li>
+      }
+    </ul>
+  }
+</details>
+
+<details class="progress-section">
+  <summary><h2 id="progress-title">Suivi des étapes</h2></summary>
+  <div class="progress-grid">
+    <article class="progress-item">
+      @if (salon().etape === 'premiere_impression') {
+        <span>Étape actuelle</span>
+        <strong class="progress-badge complete">Première impression</strong>
+        <p>Les joueurs découvrent et notent les candidates.</p>
+      } @else {
+        <span>Pronostics Top 12 et Top 5</span>
+        <strong
+          class="progress-badge"
+          [class.complete]="predictionsLocked()"
+          [class.pending]="!predictionsLocked()"
+        >
+          @if (officialIds().length === 12) {
+            Top 12 verrouillés · Top 5 {{ salon().statut === 'ouvert' ? 'ouverts' : 'verrouillés' }}
+          } @else {
+            {{ predictionsLocked() ? 'Verrouillés' : 'Ouverts' }}
+          }
+        </strong>
+        <p>
+          @if (officialIds().length === 12) {
+            Les choix Top 12 restent figés.
+            {{ salon().statut === 'ouvert'
+              ? 'Les joueurs peuvent saisir leur Top 5.'
+              : 'Les pronostics Top 5 sont verrouillés.' }}
+          } @else {
+            {{ predictionsLocked()
+              ? 'Les joueurs ne peuvent plus modifier leurs choix.'
+              : 'À verrouiller avant de saisir les résultats.' }}
+          }
+        </p>
+      }
+    </article>
+    <article class="progress-item">
+      <span>Résultat Top 12</span>
+      <strong
+        class="progress-badge"
+        [class.complete]="officialIds().length === 12"
+        [class.pending]="officialIds().length !== 12"
+      >
+        {{ officialIds().length === 12 ? 'Validé' : officialIds().length + ' / 12' }}
+      </strong>
+      <p>
+        {{ officialIds().length === 12
+          ? 'Résultat officiel publié.'
+          : 'Résultat en attente de validation.' }}
+      </p>
+    </article>
+    <article class="progress-item">
+      <span>Résultat Top 5</span>
+      <strong
+        class="progress-badge"
+        [class.complete]="top5Validated()"
+        [class.pending]="!top5Validated()"
+      >
+        @if (salon().etape === 'classement') {
+          Validé
+        } @else if (officialIds().length !== 12) {
+          En attente du Top 12
+        } @else {
+          {{ officialTop5Ids().length }} / 5
+        }
+      </strong>
+      <p>
+        {{ top5Validated()
+          ? 'Résultat officiel publié.'
+          : 'Résultat en attente de validation.' }}
+      </p>
+    </article>
+    <article class="progress-item">
+      <span>Classement final</span>
+      <strong
+        class="progress-badge"
+        [class.complete]="rankingValidated()"
+        [class.pending]="!rankingValidated()"
+      >
+        @if (rankingValidated()) {
+          Validé
+        } @else if (!top5Validated()) {
+          En attente du Top 5
+        } @else {
+          {{ officialRanking().length }} / 5
+        }
+      </strong>
+      <p>
+        {{ rankingValidated()
+          ? 'Classement officiel publié ; salon terminé.'
+          : officialRanking().length > 0
+            ? 'Annonce du classement en cours.'
+            : 'Classement officiel en attente.' }}
+      </p>
+    </article>
+  </div>
+</details>

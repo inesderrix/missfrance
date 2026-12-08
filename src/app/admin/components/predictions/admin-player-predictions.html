@@ -1,0 +1,40 @@
+<details class="predictions-section" [open]="isOpen()">
+  <summary><h2 [id]="headingId()">{{ title() }}</h2></summary>
+  @if (predictions().length === 0) {
+    <p>Aucun joueur n’est enregistré dans ce salon.</p>
+  } @else {
+    @for (player of predictions(); track player.joueurId) {
+      <article class="player-prediction">
+        <h3>{{ player.pseudo }}</h3>
+        @if (player.candidateIds.length === 0) {
+          <p>Aucun pronostic {{ stageLabel() }} enregistré.</p>
+        } @else {
+          <p>{{ player.candidateIds.length }} candidate(s) :</p>
+          <ul class="prediction-candidate-list">
+            @for (candidateId of player.candidateIds; track candidateId) {
+              @if (candidateForId(candidateId); as candidate) {
+                <li [class.correct-prediction]="isCorrect(candidateId)">
+                  <span>{{ candidate.region }}</span>
+                  @if (isCorrect(candidateId)) {
+                    <span class="correct-indicator" aria-label="Bonne réponse">✓</span>
+                  }
+                </li>
+              }
+            }
+          </ul>
+        }
+      </article>
+    }
+  }
+  @if (transitionVisible()) {
+    <p>{{ transitionMessage() }}</p>
+    <button
+      type="button"
+      class="primary publish-button"
+      [disabled]="saving()"
+      (click)="transition.emit()"
+    >
+      {{ saving() ? 'Passage…' : transitionLabel() }}
+    </button>
+  }
+</details>

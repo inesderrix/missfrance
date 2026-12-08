@@ -1,0 +1,47 @@
+@let confirmation = pending();
+<div class="publication-dialog-backdrop">
+  <section
+    class="publication-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="publication-dialog-title"
+    aria-describedby="publication-dialog-description"
+  >
+    <h2 id="publication-dialog-title">Confirmer</h2>
+    @if (confirmation.kind === 'publication') {
+      <p id="publication-dialog-description">
+        Publier <strong>{{ confirmation.candidate.region }}</strong>
+        dans le Top {{ confirmation.stage === 'top12' ? '12' : '5' }} ?
+      </p>
+    } @else {
+      <p id="publication-dialog-description">
+        Annoncer <strong>{{ confirmation.candidate.region }}</strong> comme
+        <strong>{{ rankingLabel(confirmation.rank) }}</strong> ?
+      </p>
+      @if (confirmation.firstDauphine; as firstDauphine) {
+        <p>
+          La candidate restante, <strong>{{ firstDauphine.region }}</strong>,
+          sera automatiquement annoncée comme 1re dauphine.
+        </p>
+      }
+    }
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+    <div class="publication-dialog-actions">
+      @if (confirmation.kind === 'publication' && confirmation.stage === 'top12') {
+        <p class="publication-count">{{ officialTop12Count() }} / 12</p>
+      } @else if (confirmation.kind === 'publication') {
+        <p class="publication-count">{{ officialTop5Count() }} / 5</p>
+      } @else {
+        <p class="publication-count">{{ officialRankingCount() }} / 5</p>
+      }
+      <button type="button" class="secondary" [disabled]="saving()" (click)="cancel.emit()">
+        Annuler
+      </button>
+      <button type="button" class="primary" [disabled]="saving()" (click)="confirm.emit()">
+        {{ saving() ? 'Confirmation…' : 'Confirmer' }}
+      </button>
+    </div>
+  </section>
+</div>
