@@ -148,6 +148,16 @@ export class Classement implements OnInit, OnDestroy {
     if (rankIndex < 0 || rankIndex >= 5 || this.saving() || this.rankingLocked()) return;
     const previousRanking = [...this.rankingIds()];
     const candidateId = value === '' ? null : Number(value);
+
+    if (candidateId !== null && candidateId === previousRanking[rankIndex]) {
+      const updatedRanking = [...previousRanking];
+      updatedRanking[rankIndex] = null;
+      this.rankingIds.set(updatedRanking);
+      this.openRankIndex.set(null);
+      await this.persistRanking(updatedRanking, previousRanking);
+      return;
+    }
+
     if (
       candidateId !== null &&
       (!Number.isInteger(candidateId) ||

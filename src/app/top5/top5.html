@@ -94,7 +94,11 @@
 
       <div class="candidate-grid">
         @for (candidate of filteredCandidates(); track candidate.id) {
-          <article class="candidate-card" [class.selected-card]="isSelected(candidate.id)">
+          <article
+            class="candidate-card"
+            [class.selected-card]="isSelected(candidate.id)"
+            [class.unavailable-card]="selectedIds().length >= 5 && !isSelected(candidate.id)"
+          >
             <img
               [src]="getPhotoUrl(candidate)"
               [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"

@@ -153,9 +153,6 @@
                         <strong>{{ candidate.region }}</strong>
                         <span>{{ candidate.prenom }} {{ candidate.nom }}</span>
                       </span>
-                      @if (isCandidateUsedElsewhere(candidate.id, rank - 1)) {
-                        <span class="candidate-already-selected">Déjà choisie</span>
-                      }
                     </button>
                   }
                 </div>

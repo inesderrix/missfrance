@@ -99,6 +99,11 @@ h1 {
   box-shadow: 0 12px 32px #c4952e35;
 }
 
+.candidate-card.unavailable-card {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
 .candidate-card img {
   display: block;
   width: 100%;

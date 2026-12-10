@@ -69,7 +69,11 @@
     } @else {
       <div class="candidate-grid">
         @for (candidate of sortedCandidates(); track candidate.id) {
-          <article class="candidate-card" [class.in-top12]="isSelected(candidate.id)">
+          <article
+            class="candidate-card"
+            [class.in-top12]="isSelected(candidate.id)"
+            [class.unavailable-card]="selectedIds().length >= 12 && !isSelected(candidate.id)"
+          >
             <img
               [src]="getPhotoUrl(candidate)"
               [alt]="'Photo de ' + candidate.prenom + ' ' + candidate.nom"
